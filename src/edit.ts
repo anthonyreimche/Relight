@@ -64,6 +64,11 @@ export function addLight(target: Target, u: number, v: number): number {
   return p.lights.length;
 }
 
+/** Remove the light whose list row or handle has focus. Core's shortcuts
+ *  bind them to removing the photo from the catalogue, and leave them to an
+ *  element that names them in `data-own-keys`. */
+export const REMOVE_KEYS: readonly string[] = ["Delete", "Backspace"];
+
 export function removeLight(target: Target, i: number): void {
   const p = target.read();
   if (i < 0 || i >= p.lights.length) return;

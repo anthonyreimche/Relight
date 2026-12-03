@@ -1,20 +1,23 @@
-// The lights on the photo, in the develop-canvas-overlay slot, while a
-// Relight panel shows and the lights are being placed (store.ts: from
-// choosing or adding one until Done or Escape). Each light is a handle at its ground position, placed
-// through the canvas's own source-UV mapping, so it stays on the same spot of
-// the photo through zoom, pan, crop, straighten and flip. Only the handles
-// take the pointer; the rest of the canvas pans and zooms as always, and
-// Ctrl/Cmd/Space make the handles click-through (core's passthrough). A drag
-// writes the light live and commits once on release. The chosen light also
-// shows its falloff: the distance its light halves over on a flat surface.
-// The lights are the photo's, or while a mask's Relight sub-panel shows, that
-// mask's.
+// The lights on the photo, while a Relight panel shows and the lights are
+// being placed (store.ts: from choosing or adding one until Done or Escape).
+// Each light is a handle at its ground position, placed through the canvas's
+// own source-UV mapping, so it stays on the same spot of the photo through
+// zoom, pan, crop, straighten and flip. A drag writes the light live and
+// commits once on release. The chosen light also shows its falloff: the
+// distance its light halves over on a flat surface.
+//
+// The photo's lights are drawn in the develop-canvas-overlay slot: only the
+// handles take the pointer, and the rest of the canvas pans and zooms as
+// always. A mask's lights are placed while the Masking panel edits the mask,
+// and its tool holds the canvas with an overlay stacked above that slot, so
+// they are drawn by a canvas tool of Relight's own, taken while they're placed.
 
 import type { KeyboardEvent, PointerEvent } from "react";
 import { falloffRadius } from "./model";
-import { editing, removeLight, setLight } from "./edit";
+import { REMOVE_KEYS, editing, removeLight, setLight } from "./edit";
 import { longEdgeToHeightFraction, readMapping, type Point } from "./mapping";
 import { React, api } from "./rt";
+import type { CanvasTool } from "./safelight";
 import { store } from "./store";
 import { lightCss } from "./styles";
 
@@ -28,20 +31,22 @@ interface Drag {
   moved: boolean;
 }
 
+const MASK_LIGHTS: CanvasTool = {
+  overlay: LightHandles,
+  zoomable: true,
+  onEscape: () => store().getState().place(false),
+};
+
 export function RelightOverlay() {
   const overlay = api.develop.useDevelopOverlay();
   const mapping = readMapping(overlay);
-  // Read for the redraw: the lights come from the scope being edited.
-  api.stores.useDevelopStore((s) => s.paramBag);
-  api.stores.useDevelopStore((s) => s.params.masks);
-  store()((s) => s.scope);
-  const photoId = api.stores.useDevelopStore((s) => s.photoId);
-  const panels = store()((s) => s.panels);
-  const placing = store()((s) => s.placing);
-  const shown = placing && panels > 0;
-  const selected = store()((s) => s.selected);
-  const root = React.useRef<HTMLDivElement | null>(null);
-  const drag = React.useRef<Drag | null>(null);
+  const shown = store()((s) => s.placing && s.panels > 0);
+  const inMask = store()((s) => s.scope !== null);
+  // The Colour field's eyedropper takes the canvas while it is armed.
+  const picking = api.develop.usePickDragHeld();
+  const onTool = shown && inMask && !picking;
+  const held = api.develop.useCanvasToolHeld();
+  const took = React.useRef(false);
 
   // A new light lands a third of the way into the view from its top left, where a key light usually stands.
   React.useEffect(() => {
@@ -52,13 +57,53 @@ export function RelightOverlay() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overlay.nonce, mapping?.rect.x, mapping?.rect.y, mapping?.rect.w, mapping?.rect.h]);
 
+  // Escape is held only while the lights are on the photo and the eyedropper
+  // isn't armed, so it reaches whatever is under this (an on-image tool, the
+  // pick tool) the rest of the time.
+  const holdsEscape = shown && !picking;
+  React.useEffect(() => (holdsEscape ? api.ui.onEscape(() => store().getState().place(false)) : undefined), [holdsEscape]);
+
+  React.useEffect(() => {
+    if (!onTool) return;
+    api.develop.setCanvasTool(MASK_LIGHTS);
+    return () => api.develop.setCanvasTool(null);
+  }, [onTool]);
+
+  // Another tool took the canvas: the mask's lights leave the photo.
+  React.useEffect(() => {
+    if (!onTool) {
+      took.current = false;
+      return;
+    }
+    if (held) took.current = true;
+    else if (took.current) {
+      took.current = false;
+      store().getState().place(false);
+    }
+  }, [onTool, held]);
+
+  return onTool ? null : <LightHandles />;
+}
+
+function LightHandles() {
+  const overlay = api.develop.useDevelopOverlay();
+  const mapping = readMapping(overlay);
+  // Read for the redraw: the lights come from the scope being edited.
+  api.stores.useDevelopStore((s) => s.paramBag);
+  api.stores.useDevelopStore((s) => s.params.masks);
+  store()((s) => s.scope);
+  const photoId = api.stores.useDevelopStore((s) => s.photoId);
+  const shown = store()((s) => s.placing && s.panels > 0);
+  const selected = store()((s) => s.selected);
+  const root = React.useRef<HTMLDivElement | null>(null);
+  const drag = React.useRef<Drag | null>(null);
+  // The Colour field's eyedropper holds the pick-drag tool under Relight's own
+  // id; while it does, a press on a handle is a pick on the photo.
+  const picking = api.develop.usePickDragHeld();
+
   React.useEffect(() => {
     drag.current = null;
   }, [photoId]);
-
-  // Escape is held only while the lights are on the photo, so it reaches
-  // whatever is under this (an on-image tool) the rest of the time.
-  React.useEffect(() => (shown ? api.ui.onEscape(() => store().getState().place(false)) : undefined), [shown]);
 
   const target = editing();
   const lights = target.read().lights;
@@ -69,7 +114,7 @@ export function RelightOverlay() {
     root.current ? api.develop.framePoint(root.current, e.clientX, e.clientY) : null;
 
   const onDown = (i: number) => (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || picking) return;
     const at = pointer(e);
     if (!at) return;
     e.preventDefault();
@@ -100,7 +145,7 @@ export function RelightOverlay() {
   };
 
   const onKey = (i: number) => (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== "Delete" && e.key !== "Backspace") return;
+    if (!REMOVE_KEYS.includes(e.key)) return;
     e.preventDefault();
     e.stopPropagation();
     removeLight(target, i);
@@ -148,6 +193,7 @@ export function RelightOverlay() {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
+            data-own-keys={REMOVE_KEYS.join(" ")}
             onKeyDown={onKey(i)}
             style={{
               position: "absolute",
@@ -162,7 +208,7 @@ export function RelightOverlay() {
               boxShadow: "0 0 0 1px rgba(0,0,0,0.6), 0 1px 4px rgba(0,0,0,0.5)",
               opacity: l.intensity > 0 ? 1 : 0.5,
               cursor: move,
-              pointerEvents: "auto",
+              pointerEvents: picking ? "none" : "auto",
               touchAction: "none",
             }}
           />

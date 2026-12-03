@@ -48,7 +48,69 @@ describe("RelightPanel", () => {
       const el = [...view.container.querySelectorAll("[data-slider]")].find((s) => s.textContent?.startsWith(`${label} `)) ?? null;
       expect(tip(el)).not.toBe("");
     }
-    expect(tip(view.getByText("Invert (darker is nearer)"))).not.toBe("");
+    expect(view.getByText("Invert").textContent).toBe("Invert");
+    expect(tip(view.getByText("Invert"))).toMatch(/darker is nearer/i);
+  });
+
+  it("gives the kit's Slider, Toggle and Section their tooltips through their own props, with no wrapper of its own", () => {
+    const { view, slider } = setup();
+    expect(slider("Depth").title).toMatch(/deep/i);
+    expect(slider("Detail").title).toMatch(/fine texture/i);
+    for (const el of view.container.querySelectorAll("[data-slider]")) expect(el.parentElement?.hasAttribute("title")).toBe(false);
+    const invert = view.getByRole("checkbox").closest("label");
+    expect(invert?.title).toMatch(/darker is nearer/i);
+    expect(invert?.parentElement?.hasAttribute("title")).toBe(false);
+    expect(view.getByText("Surface").title).toMatch(/lights/i);
+  });
+
+  it("lists the lights in the kit's List and ListRow, each with its colour swatch, and has no row style of its own", () => {
+    const { rig, view } = setup(deriveAll({ ...DEFAULT_PARAMS, lights: [light(), light({ hue: 200, saturation: 60 })] }));
+    act(() => store().getState().select(1));
+    const rows = [...view.container.querySelectorAll("[data-kit='list'] > [data-kit='list-row']")];
+    expect(rows.map((r) => r.textContent?.replace("✕", ""))).toEqual(["Light 1", "Light 2"]);
+    expect(rows.map((r) => r.getAttribute("data-selected"))).toEqual(["false", "true"]);
+    expect(view.getByText("Light 2").closest("button")?.title).toBe("Edit this light");
+    expect(rows[1].querySelector(`.${cls.swatch}`)?.getAttribute("style")).toContain("rgb(");
+    for (const gone of ["list", "row", "on", "name", "remove", "reveal"]) expect(Object.keys(cls)).not.toContain(gone);
+    const css = rig.stylesheets.map((s) => s.css).join("");
+    expect(css).not.toContain("sl-larger-text");
+    expect(css).not.toContain("labelRed");
+  });
+
+  it("heads Surface and Lights with the kit's Section, the light count in a Badge, and no header style of its own", () => {
+    const { view } = setup(deriveAll({ ...DEFAULT_PARAMS, lights: [light()] }));
+    const heads = [...view.container.querySelectorAll("[data-kit='section'] > header")].map((h) => h.textContent);
+    expect(heads).toEqual(["Surface", `Lights1/${MAX_LIGHTS}`]);
+    expect(view.getByText(`1/${MAX_LIGHTS}`).dataset.kit).toBe("badge");
+    expect(view.getByText("Lights").title).toBe("");
+    for (const gone of ["head", "caption", "hint"]) expect(Object.keys(cls)).not.toContain(gone);
+  });
+
+  it("groups the surface sliders and the light editor's controls in the kit's Stack, gap 2", () => {
+    const { rig, view } = setup(deriveAll({ ...DEFAULT_PARAMS, lights: [light()] }));
+    act(() => store().getState().select(0));
+    const stackOf = (label: string) =>
+      [...view.container.querySelectorAll("[data-slider]")].find((s) => s.textContent?.startsWith(`${label} `))?.closest("[data-kit='stack']");
+    for (const label of ["Depth", "Detail", "Intensity", "Hue"]) expect(stackOf(label)?.getAttribute("data-gap")).toBe("2");
+    expect(view.getByRole("checkbox").closest("[data-kit='stack']")).toBe(stackOf("Depth"));
+    expect(view.container.querySelector("[data-colour-field]")?.closest("[data-kit='stack']")).toBe(stackOf("Hue"));
+    expect(rig.stylesheets.map((s) => s.css).join("")).not.toContain(`${cls.editor} > `);
+  });
+
+  it("shows slider and colour values snapped to their step", () => {
+    const { rig, view, slider, params } = setup(
+      deriveAll({ ...DEFAULT_PARAMS, depth: 37.4, detail: 62.6, ambient: 80.5, lights: [light({ hue: 37.2549, saturation: 41.8, intensity: 79.6 })] }),
+    );
+    act(() => store().getState().select(0));
+    expect(slider("Depth").value).toBe(37);
+    expect(slider("Detail").value).toBe(63);
+    expect(slider("Ambient").value).toBe(81);
+    expect(slider("Intensity").value).toBe(80);
+    expect(slider("Hue").value).toBe(37);
+    expect(slider("Saturation").value).toBe(42);
+    expect(rig.colourFields(view.container)[0]).toMatchObject({ hue: 37, saturation: 42 });
+    act(() => rig.colourFields(view.container)[0].onChange({ hue: 120.4, saturation: 33.6 }));
+    expect(params().lights[0]).toMatchObject({ hue: 120, saturation: 34 });
   });
 
   it("writes Depth live with the derived keys and commits on release", () => {
@@ -157,6 +219,31 @@ describe("RelightPanel", () => {
     expect(params().lights.map((l) => l.u)).toEqual([0.5, 0.9]);
     expect(store().getState().selected).toBe(1);
     expect(rig.commits).toEqual(["Relight remove light"]);
+  });
+
+  it("removes a chosen light with Delete or Backspace on its row, and keeps those keys from core's photo shortcuts", () => {
+    const { rig, view, params } = setup(deriveAll({ ...DEFAULT_PARAMS, lights: [light({ u: 0.1 }), light({ u: 0.5 }), light({ u: 0.9 })] }));
+    const row = (label: string) => {
+      const el = view.getByText(label).closest("button");
+      if (!el) throw new Error(`no ${label} row`);
+      return el;
+    };
+    for (const label of ["Light 1", "Light 2", "Light 3"]) expect(row(label).dataset.ownKeys?.split(" ")).toEqual(["Delete", "Backspace"]);
+    fireEvent.click(row("Light 2"));
+    fireEvent.keyDown(row("Light 2"), { key: "Delete" });
+    expect(params().lights.map((l) => l.u)).toEqual([0.1, 0.9]);
+    expect(store().getState().selected).toBe(-1);
+    fireEvent.click(row("Light 2"));
+    fireEvent.keyDown(row("Light 1"), { key: "Backspace" });
+    expect(params().lights.map((l) => l.u)).toEqual([0.9]);
+    expect(store().getState().selected).toBe(0);
+    fireEvent.keyDown(row("Light 1"), { key: "a" });
+    expect(rig.commits).toEqual(["Relight remove light", "Relight remove light"]);
+  });
+
+  it("pads its body as core's panels do", () => {
+    const { view } = setup();
+    expect(view.container.querySelector<HTMLElement>(`.${cls.panel}`)?.style.padding).toBe("12px");
   });
 
   describe("placing the lights", () => {

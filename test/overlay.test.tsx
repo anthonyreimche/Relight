@@ -47,6 +47,12 @@ const press = (el: HTMLElement, x: number, y: number, type: "pointerDown" | "poi
   fireEvent[type](el, { clientX: x, clientY: y, pointerId: 1, button: 0 });
 
 describe("RelightOverlay", () => {
+  it("leaves the canvas tool alone while it places the photo's lights", () => {
+    const { rig, handle } = setup();
+    expect(handle(0)).toBeTruthy();
+    expect(rig.canvasTool()).toBeNull();
+  });
+
   it("draws each light at its place on the photo", () => {
     const { handle } = setup([light(), light({ u: 0.75, v: 0.25 })]);
     expect(handle(0).style.left).toBe(`${100 + 0.25 * 600 - 8}px`);
@@ -128,6 +134,34 @@ describe("RelightOverlay", () => {
     expect(params().lights[0]).toMatchObject({ u: -0.5, v: 1.5 });
   });
 
+  it("lets a press through to the photo while its Colour eyedropper holds the pick-drag tool", () => {
+    const { rig, handle, params } = setup();
+    expect(handle(0).style.pointerEvents).toBe("auto");
+    act(() => rig.setPickDragHeld(true));
+    expect(handle(0).style.pointerEvents).toBe("none");
+    press(handle(0), 250, 250, "pointerDown");
+    press(handle(0), 310, 290, "pointerMove");
+    expect(store().getState().selected).toBe(-1);
+    expect(params().lights[0]).toMatchObject({ u: 0.25, v: 0.5 });
+    act(() => rig.setPickDragHeld(false));
+    expect(handle(0).style.pointerEvents).toBe("auto");
+  });
+
+  it("lets Escape close only the Colour eyedropper while it is armed, keeping the lights and the chosen one", () => {
+    const { rig, view } = setup();
+    act(() => store().getState().select(0));
+    act(() => rig.setPickDragHeld(true));
+    act(() => void rig.escape());
+    expect(store().getState()).toMatchObject({ placing: true, selected: 0 });
+    expect(view.container.querySelector("[data-relight-light]")).not.toBeNull();
+    let taken = false;
+    act(() => {
+      taken = rig.escape();
+    });
+    expect(taken).toBe(true);
+    expect(store().getState()).toMatchObject({ placing: false, selected: -1 });
+  });
+
   it("a click without a move is no undo step", () => {
     const { rig, handle } = setup();
     press(handle(0), 250, 250, "pointerDown");
@@ -145,6 +179,7 @@ describe("RelightOverlay", () => {
 
   it("removes the focused light with Delete", () => {
     const { rig, handle, params } = setup([light(), light({ u: 0.9 })]);
+    expect(handle(0).dataset.ownKeys?.split(" ")).toEqual(["Delete", "Backspace"]);
     fireEvent.keyDown(handle(0), { key: "Delete" });
     expect(params().lights.map((l) => l.u)).toEqual([0.9]);
     expect(rig.commits).toEqual(["Relight remove light"]);

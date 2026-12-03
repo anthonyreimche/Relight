@@ -12,17 +12,23 @@
 import * as React from "react";
 import { create } from "zustand";
 import type {
+  BadgeProps,
   ButtonProps,
+  CanvasTool,
   ColourFieldProps,
   DevelopOverlayState,
+  ListProps,
+  ListRowProps,
   Mask,
   PanelContribution,
   ParamScope,
   ProcessingStageContribution,
   SafelightAPI,
+  SectionProps,
   SegmentedControlProps,
   SliderProps,
   SlotContribution,
+  StackProps,
   StylesheetContribution,
   ToggleProps,
 } from "../../src/safelight";
@@ -69,12 +75,22 @@ export interface Rig {
    *  panel's sub-panels are bound. */
   MaskScope(props: { maskId: string; children?: React.ReactNode }): React.ReactElement;
   /** Presses Escape as core's key hook does: the newest taker of
-   *  api.ui.onEscape gets it. Whether anyone took it. */
+   *  api.ui.onEscape gets it, then the held canvas tool, then the pick-drag
+   *  tool. Whether anyone took it. */
   escape(): boolean;
   /** Lays out the canvas with the image at `rect` (null: not yet). */
   setImageRect(rect: Rect | null, imageAspect?: number): void;
   /** The Interface-scale zoom framePoint takes out of a pointer. */
   setFrameZoom(zoom: number): void;
+  /** Whether this extension holds the canvas's pick-drag tool, as its ColourField's eyedropper does while armed.
+   *  Arming it lets a held canvas tool go, as core does. */
+  setPickDragHeld(held: boolean): void;
+  /** The canvas tool this extension holds, or null. */
+  canvasTool(): CanvasTool | null;
+  /** Another extension takes the canvas, as Masking's mask tool does when armed. */
+  takeCanvas(): void;
+  /** Draws the held canvas tool's overlay, as core's view does over the slot layer. */
+  CanvasToolHost(): React.ReactElement | null;
 }
 
 export function fakeApi(initial: Record<string, unknown> = {}): Rig {
@@ -136,6 +152,20 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     return React.createElement(MaskContext.Provider, { value: maskId }, children);
   }
 
+  const pickDrag = create<{ held: boolean }>()(() => ({ held: false }));
+  // "other": a tool of another extension holds the canvas.
+  const canvas = create<{ held: CanvasTool | "other" | null }>()(() => ({ held: null }));
+  const ownTool = (): CanvasTool | null => {
+    const { held } = canvas.getState();
+    return held === "other" ? null : held;
+  };
+  function CanvasToolHost() {
+    const held = canvas((s) => s.held);
+    if (!held || held === "other") return null;
+    const Overlay = held.overlay;
+    return React.createElement(Overlay, { rect: layout.getState().rect ?? { x: 0, y: 0, w: 0, h: 0 } });
+  }
+
   const layout = create<{ rect: Rect | null; aspect: number; nonce: number }>()(() => ({ rect: null, aspect: 1.5, nonce: 0 }));
 
   function useDevelopOverlay(): DevelopOverlayState {
@@ -171,7 +201,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   function Slider(props: SliderProps) {
     const id = React.useRef(nextSlider++).current;
     sliderProps.set(id, props);
-    return React.createElement("div", { "data-slider": id }, `${props.label} ${props.value}`);
+    return React.createElement("div", { "data-slider": id, title: props.title }, `${props.label} ${props.value}`);
   }
 
   function ColourField(props: ColourFieldProps) {
@@ -195,11 +225,23 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     Toggle: (props: ToggleProps) =>
       e(
         "label",
-        null,
+        { title: props.title },
         props.label,
         e("input", { type: "checkbox", checked: props.checked, onChange: (ev: React.ChangeEvent<HTMLInputElement>) => props.onChange(ev.target.checked) }),
       ),
     ColourField,
+    Section: ({ title, titleTip, right, children }: SectionProps) =>
+      e("section", { "data-kit": "section" }, e("header", null, e("span", { title: titleTip }, title), right), children),
+    List: ({ ariaLabel, children }: ListProps) => e("ol", { "data-kit": "list", "aria-label": ariaLabel }, children),
+    ListRow: ({ label, leading, selected, onRemove, removeLabel, detail, current, dimmed, visible, onToggleVisible, onRename, renaming, onRenamingChange, actions, ...rest }: ListRowProps) =>
+      e(
+        "li",
+        { "data-kit": "list-row", "data-selected": selected === true },
+        e("button", { type: "button", ...rest }, leading, label),
+        onRemove ? e("button", { type: "button", "aria-label": removeLabel, onClick: onRemove }, "✕") : null,
+      ),
+    Stack: ({ gap, style, children }: StackProps) => e("div", { "data-kit": "stack", "data-gap": gap, style }, children),
+    Badge: ({ children }: BadgeProps) => e("span", { "data-kit": "badge" }, children),
     Button: ({ active, variant, size, full, ...rest }: ButtonProps) =>
       e("button", { type: "button", "aria-pressed": active === true, "data-kit": "button", "data-variant": variant, "data-size": size, "data-full": full, ...rest }),
     onEscape: (handler: () => void) => {
@@ -226,6 +268,14 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     develop: {
       useDevelopOverlay,
       useParamScope,
+      usePickDragHeld: () => pickDrag((s) => s.held),
+      setCanvasTool: (tool: CanvasTool | null) => {
+        if (tool) {
+          pickDrag.setState({ held: false });
+          canvas.setState({ held: tool });
+        } else if (ownTool()) canvas.setState({ held: null });
+      },
+      useCanvasToolHeld: () => canvas((s) => s.held !== null && s.held !== "other"),
       setViewValues: (values: Record<string, unknown> | null) => void viewValues.push(values),
       framePoint: (el: Element, clientX: number, clientY: number) => {
         const r = el.getBoundingClientRect();
@@ -254,12 +304,32 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     MaskScope,
     escape: () => {
       const top = escapeTakers.at(-1);
-      top?.();
-      return top !== undefined;
+      if (top) {
+        top();
+        return true;
+      }
+      const tool = ownTool();
+      if (tool) {
+        tool.onEscape?.();
+        canvas.setState({ held: null });
+        return true;
+      }
+      if (pickDrag.getState().held) {
+        pickDrag.setState({ held: false });
+        return true;
+      }
+      return false;
     },
     setFrameZoom: (zoom) => {
       frameZoom = zoom;
     },
+    setPickDragHeld: (held) => {
+      if (held) canvas.setState((s) => (s.held === "other" ? s : { held: null }));
+      pickDrag.setState({ held });
+    },
+    canvasTool: ownTool,
+    takeCanvas: () => canvas.setState({ held: "other" }),
+    CanvasToolHost,
     setImageRect: (rect, aspect = 1.5) => layout.setState((s) => ({ rect, aspect, nonce: s.nonce + 1 })),
     sliders: (root) =>
       [...root.querySelectorAll("[data-slider]")].map((el) => {

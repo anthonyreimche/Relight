@@ -1,16 +1,16 @@
 // The Develop panel. Surface: what the photo's relief is read as (Depth,
 // Detail, Invert) and a preview of it on the canvas. Lights: the ambient
-// level, the list of lights (styled like the Masking panel's list) and the
-// chosen light's sliders. Lights are placed and moved on the photo itself,
-// where they show from choosing or adding one (or Edit Lights) until Done or
-// Escape. Sliders write live and commit on release, one undo step per drag.
+// level, the list of lights and the chosen light's sliders. Lights are placed
+// and moved on the photo itself, where they show from choosing or adding one
+// (or Edit Lights) until Done or Escape. Sliders write live and commit on
+// release, one undo step per drag.
 //
 // The same component is a mask's sub-panel in the Masking panel: there it
 // edits the mask's Ambient and lights, on the photo's surface, and while it
 // shows the lights on the canvas are the mask's.
 
 import { DEFAULT_PARAMS, MAX_LIGHTS, NEW_LIGHT, RANGE, lightDisplayRgb, lightFromRgb, type Light, type Params } from "./model";
-import { addLight, maskTarget, photoTarget, removeLight, setLight, setParams, type Target } from "./edit";
+import { REMOVE_KEYS, addLight, maskTarget, photoTarget, removeLight, setLight, setParams, type Target } from "./edit";
 import { key, readParams, type ViewMode } from "./params";
 import { React, api } from "./rt";
 import type { ParamScope } from "./safelight";
@@ -29,7 +29,12 @@ const VIEW_OPTIONS: { value: string; label: string; title: string }[] = [
 /** The eyedropper samples the photo with Relight off, so it picks the colour a light would be given. */
 const NO_RELIGHT = { paramBag: { [key("on")]: 0 } };
 
+const MASK_LIGHTS_TIP = "Lit on the photo's surface: Depth, Detail and Invert are set in the Relight panel.";
+
 const toView = (v: string): ViewMode => (v === "1" ? 1 : v === "2" ? 2 : 0);
+
+/** Core's Slider prints its value as given, so a value between steps shows every digit. */
+const snap = (v: number, step: number) => Math.round(v / step) * step;
 
 interface SliderSpec<T> {
   label: string;
@@ -80,30 +85,27 @@ export function RelightPanel() {
 
 function PhotoPanel() {
   const { Slider } = api.components;
-  const { SegmentedControl, Toggle } = api.ui;
+  const { SegmentedControl, Section, Stack, Toggle } = api.ui;
   const bag = api.stores.useDevelopStore((s) => s.paramBag);
   const view = store()((s) => s.view);
   const p = readParams(bag);
 
   return (
-    <div className={cls.panel} style={{ padding: "6px 8px 8px" }}>
-      <div className={cls.head}>
-        <span className={cls.caption} title={SURFACE_TIP}>
-          Surface
-        </span>
-      </div>
-      <SegmentedControl
-        size="sm"
-        value={String(view)}
-        options={VIEW_OPTIONS}
-        onChange={(v) => store().getState().setView(toView(v))}
-      />
-      <div>
-        {SURFACE.map((s) => (
-          <div key={s.key} title={s.tip}>
+    <div className={cls.panel} style={{ padding: 12 }}>
+      <Section title="Surface" titleTip={SURFACE_TIP}>
+        <SegmentedControl
+          size="sm"
+          value={String(view)}
+          options={VIEW_OPTIONS}
+          onChange={(v) => store().getState().setView(toView(v))}
+        />
+        <Stack gap={2}>
+          {SURFACE.map((s) => (
             <Slider
+              key={s.key}
               label={s.label}
-              value={s.read(p)}
+              title={s.tip}
+              value={snap(s.read(p), s.range.step)}
               min={s.range.min}
               max={s.range.max}
               step={s.range.step}
@@ -111,19 +113,18 @@ function PhotoPanel() {
               onChange={(v) => setParams(photoTarget, { [s.key]: v })}
               onCommit={() => photoTarget.commit(s.label.toLowerCase())}
             />
-          </div>
-        ))}
-        <div title="For photos where the subject is darker than what's behind it">
+          ))}
           <Toggle
-            label="Invert (darker is nearer)"
+            label="Invert"
+            title="Darker is nearer: for photos where the subject is darker than what's behind it"
             checked={p.invert}
             onChange={(invert) => {
               setParams(photoTarget, { invert });
               photoTarget.commit("invert");
             }}
           />
-        </div>
-      </div>
+        </Stack>
+      </Section>
       <Lights target={photoTarget} p={p} scope={null} />
     </div>
   );
@@ -143,10 +144,10 @@ function MaskPanel({ scope }: { scope: ParamScope }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maskId]);
 
+  // The Masking panel's card pads its sub-panels.
   return (
-    <div className={cls.panel} style={{ padding: "6px 8px 8px" }}>
+    <div className={cls.panel}>
       <Lights target={target} p={target.read()} scope={scope} />
-      <div className={cls.hint}>Lit on the photo's surface: Depth, Detail and Invert are set in the Relight panel.</div>
     </div>
   );
 }
@@ -156,7 +157,7 @@ function MaskPanel({ scope }: { scope: ParamScope }) {
  *  adding one hands the canvas to it. */
 function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamScope | null }) {
   const { Slider } = api.components;
-  const { Button, ColourField } = api.ui;
+  const { Badge, Button, ColourField, List, ListRow, Section, Stack } = api.ui;
   const ours = store()((s) => (s.scope?.maskId ?? null) === (scope?.maskId ?? null));
   const selected = store()((s) => s.selected);
   const placing = store()((s) => s.placing) && ours;
@@ -191,14 +192,14 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
   const editing = chosen >= 0 ? p.lights[chosen] : null;
 
   return (
-    <>
-      <div className={cls.head}>
-        <span className={cls.caption}>Lights</span>
-        <span className={cls.hint}>{`${p.lights.length}/${MAX_LIGHTS}`}</span>
-      </div>
+    <Section
+      title="Lights"
+      titleTip={scope ? MASK_LIGHTS_TIP : undefined}
+      right={<Badge>{`${p.lights.length}/${MAX_LIGHTS}`}</Badge>}
+    >
       <Slider
         label="Ambient"
-        value={p.ambient}
+        value={snap(p.ambient, RANGE.ambient.step)}
         min={RANGE.ambient.min}
         max={RANGE.ambient.max}
         step={RANGE.ambient.step}
@@ -235,68 +236,67 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
         </Button>
       ) : null}
       {p.lights.length > 0 ? (
-        <div className={cls.list}>
+        <List ariaLabel="Lights">
           {p.lights.map((l, i) => (
-            <div
+            <ListRow
               key={i}
-              className={cls.row + (i === chosen ? ` ${cls.on}` : "")}
+              label={`Light ${i + 1}`}
+              leading={<span className={cls.swatch} style={{ background: lightCss(l) }} />}
+              selected={i === chosen}
               title="Edit this light"
               onClick={() => {
                 take();
                 store().getState().select(i);
               }}
-            >
-              <span className={cls.swatch} style={{ background: lightCss(l) }} />
-              <span className={cls.name}>{`Light ${i + 1}`}</span>
-              <button
-                type="button"
-                title="Delete light"
-                aria-label={`Delete Light ${i + 1}`}
-                className={`${cls.remove} ${cls.reveal}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  remove(i);
-                }}
-              >
-                ×
-              </button>
-            </div>
+              data-own-keys={REMOVE_KEYS.join(" ")}
+              onKeyDown={(e) => {
+                if (!REMOVE_KEYS.includes(e.key)) return;
+                e.preventDefault();
+                remove(i);
+              }}
+              onRemove={() => remove(i)}
+              removeLabel={`Delete Light ${i + 1}`}
+            />
           ))}
-        </div>
+        </List>
       ) : null}
       {editing ? (
         <div className={cls.editor}>
-          {LIGHT.map((s) => (
-            <React.Fragment key={s.key}>
-              {s.key === "hue" ? (
-                <ColourField
-                  label="Colour"
-                  title="The light's colour. The eyedropper takes it from the photo as it is without Relight."
-                  hue={editing.hue}
-                  saturation={editing.saturation}
-                  toRgb={lightDisplayRgb}
-                  fromRgb={lightFromRgb}
-                  pick={NO_RELIGHT}
-                  onChange={(c) => setLight(target, chosen, { hue: c.hue, saturation: c.saturation })}
-                  onCommit={() => target.commit("light colour")}
+          <Stack gap={2}>
+            {LIGHT.map((s) => (
+              <React.Fragment key={s.key}>
+                {s.key === "hue" ? (
+                  <ColourField
+                    label="Colour"
+                    title="The light's colour. The eyedropper takes it from the photo as it is without Relight."
+                    hue={Math.round(editing.hue)}
+                    saturation={Math.round(editing.saturation)}
+                    toRgb={lightDisplayRgb}
+                    fromRgb={lightFromRgb}
+                    pick={NO_RELIGHT}
+                    onChange={(c) =>
+                      setLight(target, chosen, { hue: Math.round(c.hue), saturation: Math.round(c.saturation ?? editing.saturation) })
+                    }
+                    onCommit={() => target.commit("light colour")}
+                  />
+                ) : null}
+                <Slider
+                  label={s.label}
+                  value={snap(s.read(editing), s.range.step)}
+                  min={s.range.min}
+                  max={s.range.max}
+                  step={s.range.step}
+                  defaultValue={s.defaultValue}
+                  trackBackground={s.track?.(editing)}
+                  onChange={(v) => setLight(target, chosen, { [s.key]: v })}
+                  onCommit={() => target.commit(`light ${s.label.toLowerCase()}`)}
                 />
-              ) : null}
-              <Slider
-                label={s.label}
-                value={s.read(editing)}
-                min={s.range.min}
-                max={s.range.max}
-                step={s.range.step}
-                defaultValue={s.defaultValue}
-                trackBackground={s.track?.(editing)}
-                onChange={(v) => setLight(target, chosen, { [s.key]: v })}
-                onCommit={() => target.commit(`light ${s.label.toLowerCase()}`)}
-              />
-            </React.Fragment>
-          ))}
+              </React.Fragment>
+            ))}
+          </Stack>
         </div>
       ) : null}
-    </>
+    </Section>
   );
 }
 

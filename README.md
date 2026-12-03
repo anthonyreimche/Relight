@@ -9,11 +9,11 @@ Everything happens on your graphics card, from the photo's own pixels. Nothing i
 1. Open **Relight** in Develop.
 2. Lower **Ambient** to deepen the shadows everywhere: 100 % keeps the photo's own light, 50 % is one stop darker.
 3. Click **+ Add Light**. It appears a third of the way into the view. Drag it on the photo to where the light should come from; it can sit outside the frame, like a window out of shot.
-4. Shape the light with its sliders: **Intensity**, **Height** (low lights rake across the surface, high ones light it from the front), **Falloff** (how quickly it fades with distance; the dashed ring is where it halves) and its colour: **Hue** picks it and **Saturation** sets how strongly it is coloured, from white at 0.
+4. Shape the light with its sliders: **Intensity**, **Height** (low lights rake across the surface, high ones light it from the front), **Falloff** (how quickly it fades with distance; the dashed ring is where it halves) and its colour: **Hue** picks it and **Saturation** sets how strongly it is coloured, from white at 0. The **Colour** field above them sets both at once: its swatch opens a colour plane with a hex box, and its eyedropper takes a colour from the photo as it looks without Relight.
 
 5. Click **Done** or press **Esc** when the lights are placed: their handles and the falloff ring leave the photo. **Edit Lights**, or choosing a light in the list, brings them back.
 
-Up to four lights. Select one in the list or on the photo; Delete removes the selected handle.
+Up to four lights. Choose one in the list or on the photo; Delete or Backspace then removes it, as does the ✕ on its row.
 
 ### The surface
 
@@ -26,7 +26,7 @@ Brighter parts of the photo are read as nearer, darker parts as further away.
 
 ### In a mask
 
-Add **Relight** to a mask in the Masking panel to light only part of the photo. A mask has its own **Ambient** and its own lights; while its Relight section shows, the lights on the photo are the mask's, and you place and drag them as usual. The surface is the photo's: Depth, Detail and Invert are set in the Relight panel, and every mask follows them when you change them there. A mask pasted from another photo keeps the surface it came with until you do.
+Add **Relight** to a mask in the Masking panel to light only part of the photo. A mask has its own **Ambient** and its own lights; while its Relight section shows, the lights on the photo are the mask's, and you place and drag them as usual. While they are on the photo they hold the canvas, so the Masking tool is set down. Click **Done** or press **Esc** to take the lights off the photo; the Masking tool stays set down until you click the mask's component row in the Masking panel again. The surface is the photo's: Depth, Detail and Invert are set in the Relight panel, and every mask follows them when you change them there. A mask pasted from another photo keeps the surface it came with until you do.
 
 ## Things to know
 

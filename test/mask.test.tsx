@@ -13,6 +13,7 @@ import { RelightPanel, resetRelight } from "../src/Panel";
 import { deriveAll, key, readParams } from "../src/params";
 import { React } from "../src/rt";
 import { store } from "../src/store";
+import { cls } from "../src/styles";
 import type { Mask } from "../src/safelight";
 import { fakeApi, type Rig } from "./support/fake-api";
 
@@ -79,6 +80,17 @@ describe("Relight's panel in a mask", () => {
     expect(view.getByText("+ Add Light")).toBeTruthy();
   });
 
+  it("says where its surface comes from in the Lights tooltip, not in a line of the panel", () => {
+    const { rig } = setup();
+    const view = render(
+      <rig.MaskScope maskId="m1">
+        <RelightPanel />
+      </rig.MaskScope>,
+    );
+    expect(view.queryByText(/Lit on the photo's surface/)).toBeNull();
+    expect(view.getByText("Lights").title).toMatch(/Lit on the photo's surface/);
+  });
+
   it("writes the mask's Ambient with the photo's surface settings, and leaves the photo alone", () => {
     const { rig, sliderIn } = setup();
     const view = render(
@@ -107,7 +119,9 @@ describe("Relight's panel in a mask", () => {
     expect(readParams(bagOf(rig, "m1")).lights).toEqual([light({ u: 0.4, v: 0.4 })]);
 
     const overlay = render(<RelightOverlay />);
-    const handles = overlay.container.querySelectorAll<HTMLElement>("[data-relight-light]");
+    expect(overlay.container.querySelector("[data-relight-light]")).toBeNull();
+    const tool = render(<rig.CanvasToolHost />);
+    const handles = tool.container.querySelectorAll<HTMLElement>("[data-relight-light]");
     expect(handles).toHaveLength(1);
     const x0 = 100 + 0.4 * 600;
     const y0 = 50 + 0.4 * 400;
@@ -124,8 +138,10 @@ describe("Relight's panel in a mask", () => {
   it("hands the canvas back to the photo's lights when the mask's panel goes, and chooses no light across the switch", () => {
     const { rig } = setup([maskOf("m1", deriveAll({ ...PHOTO, lights: [light(), light({ u: 0.6 })] }))]);
     const overlay = render(<RelightOverlay />);
+    const tool = render(<rig.CanvasToolHost />);
     const photoPanel = render(<RelightPanel />);
-    const count = () => overlay.container.querySelectorAll("[data-relight-light]").length;
+    const count = () =>
+      overlay.container.querySelectorAll("[data-relight-light]").length + tool.container.querySelectorAll("[data-relight-light]").length;
     expect(count()).toBe(0);
     act(() => store().getState().select(0));
     expect(count()).toBe(1);
@@ -140,6 +156,89 @@ describe("Relight's panel in a mask", () => {
     expect(count()).toBe(1);
     photoPanel.unmount();
     expect(count()).toBe(0);
+  });
+});
+
+describe("placing a mask's lights", () => {
+  // The Masking panel's tool holds the canvas while a mask is edited, and its
+  // overlay stacks above the slot layer, so the mask's handles are drawn by a
+  // canvas tool of Relight's own while they're placed.
+  function placing() {
+    const { rig } = setup([maskOf("m1", deriveAll({ ...PHOTO, lights: [light({ u: 0.4, v: 0.4 })] }))]);
+    const slot = render(<RelightOverlay />);
+    const tool = render(<rig.CanvasToolHost />);
+    const panel = render(
+      <rig.MaskScope maskId="m1">
+        <RelightPanel />
+      </rig.MaskScope>,
+    );
+    act(() => rig.takeCanvas());
+    fireEvent.click(panel.getByText("Light 1"));
+    return { rig, slot, tool, panel };
+  }
+
+  it("takes the canvas from the mask tool, draws the handles there, and drags the mask's light", () => {
+    const { rig, slot, tool } = placing();
+    expect(rig.canvasTool()).toMatchObject({ zoomable: true });
+    expect(slot.container.querySelector("[data-relight-light]")).toBeNull();
+    const handle = tool.container.querySelector<HTMLElement>("[data-relight-light='0']");
+    if (!handle) throw new Error("no handle on the canvas tool");
+    const x0 = 100 + 0.4 * 600;
+    const y0 = 50 + 0.4 * 400;
+    press(handle, x0, y0, "pointerDown");
+    press(handle, x0 + 60, y0 + 40, "pointerMove");
+    press(handle, x0 + 60, y0 + 40, "pointerUp");
+    const [moved] = readParams(bagOf(rig, "m1")).lights;
+    expect(moved.u).toBeCloseTo(0.5, 12);
+    expect(moved.v).toBeCloseTo(0.5, 12);
+    expect(rig.commits).toEqual(["Relight move light"]);
+  });
+
+  it("lets the canvas go on Done, and on the tool's Escape", () => {
+    const { rig, panel } = placing();
+    fireEvent.click(panel.getByText("Done"));
+    expect(rig.canvasTool()).toBeNull();
+    fireEvent.click(panel.getByText("Edit Lights"));
+    const tool = rig.canvasTool();
+    expect(tool).not.toBeNull();
+    act(() => tool?.onEscape?.());
+    expect(store().getState()).toMatchObject({ placing: false, selected: -1 });
+    expect(rig.canvasTool()).toBeNull();
+  });
+
+  it("lets the canvas go when the mask's panel goes", () => {
+    const { rig, panel } = placing();
+    panel.unmount();
+    expect(rig.canvasTool()).toBeNull();
+  });
+
+  it("takes the lights off the photo when another tool takes the canvas", () => {
+    const { rig } = placing();
+    act(() => rig.takeCanvas());
+    expect(store().getState()).toMatchObject({ placing: false, selected: -1 });
+  });
+
+  it("gives the canvas to the Colour eyedropper and takes it back after, keeping the chosen light", () => {
+    const { rig } = placing();
+    act(() => rig.setPickDragHeld(true));
+    expect(rig.canvasTool()).toBeNull();
+    expect(store().getState()).toMatchObject({ placing: true, selected: 0 });
+    act(() => rig.setPickDragHeld(false));
+    expect(rig.canvasTool()).not.toBeNull();
+    expect(store().getState()).toMatchObject({ placing: true, selected: 0 });
+  });
+
+  it("lets Escape close only the Colour eyedropper while it is armed, then gives the canvas back", () => {
+    const { rig } = placing();
+    act(() => rig.setPickDragHeld(true));
+    act(() => void rig.escape());
+    expect(store().getState()).toMatchObject({ placing: true, selected: 0 });
+    expect(rig.canvasTool()).not.toBeNull();
+  });
+
+  it("adds no padding of its own inside the mask's card", () => {
+    const { panel } = placing();
+    expect(panel.container.querySelector<HTMLElement>(`.${cls.panel}`)?.style.padding).toBe("");
   });
 });
 
