@@ -26,6 +26,15 @@ function setup(bag: Record<string, unknown> = {}) {
   return { rig, view, slider, params: () => readParams(rig.params()) };
 }
 
+/** The Hue and Saturation tracks as the panel drew them before they came from api.ui.gradients. */
+const legacyCss = (hue: number, saturation: number) => {
+  const [r, g, b] = lightDisplayRgb(hue, saturation).map((v) => Math.round(255 * v));
+  return `rgb(${r}, ${g}, ${b})`;
+};
+const LEGACY_HUE_TRACK = `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 360].map((hue) => legacyCss(hue, 100)).join(", ")})`;
+const legacySaturationTrack = (hue: number) => `linear-gradient(to right, ${legacyCss(hue, 0)}, ${legacyCss(hue, 100)})`;
+const rgbStops = (css: string) => css.match(/rgb\(\d+, \d+, \d+\)/g) ?? [];
+
 afterEach(() => {
   cleanup();
   deactivate();
@@ -155,8 +164,12 @@ describe("RelightPanel", () => {
     act(() => slider("Saturation").onCommit?.());
     expect(params().lights[0]).toMatchObject({ hue: 200, saturation: 60 });
     expect(rig.commits.at(-1)).toBe("Relight light saturation");
-    expect(slider("Hue").trackBackground).toMatch(/^linear-gradient/);
-    expect(slider("Saturation").trackBackground).toMatch(/^linear-gradient\(to right, rgb\(255, 255, 255\), rgb\(0, 170, 255\)\)$/);
+    const { gradients } = rig.api.ui;
+    expect(slider("Hue").trackBackground).toBe(gradients.hue({ toRgb: lightDisplayRgb }));
+    expect(slider("Saturation").trackBackground).toBe(gradients.saturation(200, { toRgb: lightDisplayRgb }));
+    expect(rgbStops(slider("Hue").trackBackground!).filter((_, n) => n % 2 === 0)).toEqual(rgbStops(LEGACY_HUE_TRACK));
+    const saturation = rgbStops(slider("Saturation").trackBackground!);
+    expect([saturation[0], saturation.at(-1)]).toEqual(rgbStops(legacySaturationTrack(200)));
   });
 
   it("sets the chosen light's colour from a Colour field above its Hue and Saturation sliders, one undo step per drag", () => {

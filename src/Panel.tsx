@@ -15,7 +15,7 @@ import { key, readParams, type ViewMode } from "./params";
 import { React, api } from "./rt";
 import type { ParamScope } from "./safelight";
 import { store } from "./store";
-import { HUE_TRACK, cls, lightCss, saturationTrack } from "./styles";
+import { cls, lightCss } from "./styles";
 
 const SURFACE_TIP =
   "The shape Relight reads from the photo: brighter parts stand nearer. Lights fall across this shape, so they model the subject instead of laying a flat glow on it.";
@@ -67,14 +67,14 @@ const LIGHT: (SliderSpec<Light> & { key: "intensity" | "height" | "falloff" | "h
   { key: "intensity", label: "Intensity", range: RANGE.intensity, defaultValue: 80, read: (l) => l.intensity },
   { key: "height", label: "Height", range: RANGE.height, defaultValue: 40, read: (l) => l.height },
   { key: "falloff", label: "Falloff", range: RANGE.falloff, defaultValue: 50, read: (l) => l.falloff },
-  { key: "hue", label: "Hue", range: RANGE.hue, defaultValue: NEW_LIGHT.hue, read: (l) => l.hue, track: () => HUE_TRACK },
+  { key: "hue", label: "Hue", range: RANGE.hue, defaultValue: NEW_LIGHT.hue, read: (l) => l.hue, track: () => api.ui.gradients.hue({ toRgb: lightDisplayRgb }) },
   {
     key: "saturation",
     label: "Saturation",
     range: RANGE.saturation,
     defaultValue: NEW_LIGHT.saturation,
     read: (l) => l.saturation,
-    track: (l) => saturationTrack(l.hue),
+    track: (l) => api.ui.gradients.saturation(l.hue, { toRgb: lightDisplayRgb }),
   },
 ];
 

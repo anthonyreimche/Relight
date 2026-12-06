@@ -1,10 +1,10 @@
 // The lights on the photo, while a Relight panel shows and the lights are
 // being placed (store.ts: from choosing or adding one until Done or Escape).
-// Each light is a handle at its ground position, placed through the canvas's
+// Each light is core's dot at its ground position, showing its colour, placed through the canvas's
 // own source-UV mapping, so it stays on the same spot of the photo through
 // zoom, pan, crop, straighten and flip. A drag writes the light live and
-// commits once on release. The chosen light also shows its falloff: the
-// distance its light halves over on a flat surface.
+// commits once on release. The chosen light also shows its falloff, dashed:
+// the distance its light halves over on a flat surface.
 //
 // The photo's lights are drawn in the develop-canvas-overlay slot: only the
 // handles take the pointer, and the rest of the canvas pans and zooms as
@@ -20,8 +20,6 @@ import { React, api } from "./rt";
 import type { CanvasTool } from "./safelight";
 import { store } from "./store";
 import { lightCss } from "./styles";
-
-const HANDLE = 16;
 
 interface Drag {
   index: number;
@@ -97,10 +95,6 @@ function LightHandles() {
   const selected = store()((s) => s.selected);
   const root = React.useRef<HTMLDivElement | null>(null);
   const drag = React.useRef<Drag | null>(null);
-  // The Colour field's eyedropper holds the pick-drag tool under Relight's own
-  // id; while it does, a press on a handle is a pick on the photo.
-  const picking = api.develop.usePickDragHeld();
-
   React.useEffect(() => {
     drag.current = null;
   }, [photoId]);
@@ -110,11 +104,11 @@ function LightHandles() {
   if (!mapping || !shown || !photoId || lights.length === 0) return null;
   const m = mapping;
 
-  const pointer = (e: PointerEvent<HTMLElement>): Point | null =>
+  const pointer = (e: PointerEvent<SVGElement>): Point | null =>
     root.current ? api.develop.framePoint(root.current, e.clientX, e.clientY) : null;
 
-  const onDown = (i: number) => (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || picking) return;
+  const onDown = (i: number) => (e: PointerEvent<SVGElement>) => {
+    if (e.button !== 0) return;
     const at = pointer(e);
     if (!at) return;
     e.preventDefault();
@@ -126,7 +120,7 @@ function LightHandles() {
     drag.current = { index: i, pointerId: e.pointerId, grab: { x: at.x - centre.x, y: at.y - centre.y }, moved: false };
   };
 
-  const onMove = (e: PointerEvent<HTMLButtonElement>) => {
+  const onMove = (e: PointerEvent<SVGElement>) => {
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     const at = pointer(e);
@@ -136,7 +130,7 @@ function LightHandles() {
     setLight(target, d.index, { u: uv.x, v: uv.y });
   };
 
-  const onUp = (e: PointerEvent<HTMLButtonElement>) => {
+  const onUp = (e: PointerEvent<SVGElement>) => {
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
@@ -144,7 +138,7 @@ function LightHandles() {
     if (d.moved) target.commit("move light");
   };
 
-  const onKey = (i: number) => (e: KeyboardEvent<HTMLButtonElement>) => {
+  const onKey = (i: number) => (e: KeyboardEvent<SVGElement>) => {
     if (!REMOVE_KEYS.includes(e.key)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -153,67 +147,46 @@ function LightHandles() {
   };
 
   const chosen = selected >= 0 && selected < lights.length ? lights[selected] : null;
-  const ring = chosen
-    ? {
-        at: m.toScreen(chosen.u, chosen.v),
-        r: m.radiusToScreen(longEdgeToHeightFraction(falloffRadius(chosen.falloff), m.imageAspect)),
-      }
-    : null;
-  const move = api.cursors.resolve("crop-move");
+  const { HandleDot, HandleRing } = api.develop;
 
   return (
     <div ref={root} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
-      {ring ? (
-        <div
-          data-relight-ring=""
-          style={{
-            position: "absolute",
-            left: ring.at.x - ring.r,
-            top: ring.at.y - ring.r,
-            width: ring.r * 2,
-            height: ring.r * 2,
-            borderRadius: "50%",
-            border: "1px dashed rgba(255,255,255,0.7)",
-            boxShadow: "0 0 0 1px rgba(0,0,0,0.25)",
-            pointerEvents: "none",
-          }}
-        />
-      ) : null}
-      {lights.map((l, i) => {
-        const at = m.toScreen(l.u, l.v);
-        const on = i === selected;
-        return (
-          <button
-            key={i}
-            type="button"
-            data-relight-light={i}
-            aria-label={`Light ${i + 1}`}
-            title={`Light ${i + 1}: drag to move, Delete to remove`}
-            onPointerDown={onDown(i)}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
-            data-own-keys={REMOVE_KEYS.join(" ")}
-            onKeyDown={onKey(i)}
-            style={{
-              position: "absolute",
-              left: at.x - HANDLE / 2,
-              top: at.y - HANDLE / 2,
-              width: HANDLE,
-              height: HANDLE,
-              padding: 0,
-              borderRadius: "50%",
-              background: lightCss(l),
-              border: on ? "2px solid var(--color-accent)" : "2px solid rgba(255,255,255,0.9)",
-              boxShadow: "0 0 0 1px rgba(0,0,0,0.6), 0 1px 4px rgba(0,0,0,0.5)",
-              opacity: l.intensity > 0 ? 1 : 0.5,
-              cursor: move,
-              pointerEvents: picking ? "none" : "auto",
-              touchAction: "none",
-            }}
+      <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        {chosen ? (
+          <HandleRing
+            data-relight-ring=""
+            at={m.toScreen(chosen.u, chosen.v)}
+            radius={m.radiusToScreen(longEdgeToHeightFraction(falloffRadius(chosen.falloff), m.imageAspect))}
+            dashed
           />
-        );
-      })}
+        ) : null}
+        {lights.map((l, i) => {
+          const dot = (
+            <HandleDot
+              key={i}
+              data-relight-light={i}
+              data-own-keys={REMOVE_KEYS.join(" ")}
+              at={m.toScreen(l.u, l.v)}
+              swatch={lightCss(l)}
+              selected={i === selected}
+              label={`Light ${i + 1}`}
+              title={`Light ${i + 1}: drag to move, Delete to remove`}
+              onPointerDown={onDown(i)}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+              onKeyDown={onKey(i)}
+            />
+          );
+          return l.intensity > 0 ? (
+            dot
+          ) : (
+            <g key={i} data-relight-dim="" opacity={0.5}>
+              {dot}
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }

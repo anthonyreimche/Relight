@@ -22,16 +22,6 @@ export function lightCss({ hue, saturation }: Pick<Light, "hue" | "saturation">)
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** The Hue slider's track: every hue at full saturation. */
-export const HUE_TRACK = `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 360]
-  .map((hue) => lightCss({ hue, saturation: 100 }))
-  .join(", ")})`;
-
-/** The Saturation slider's track: white to the light's hue. */
-export function saturationTrack(hue: number): string {
-  return `linear-gradient(to right, ${lightCss({ hue, saturation: 0 })}, ${lightCss({ hue, saturation: 100 })})`;
-}
-
 export function relightCss(t: UITokens): string {
   return `
 :where(.${cls.panel} > :not(:last-child)) { margin-block: 0 0.5rem; }

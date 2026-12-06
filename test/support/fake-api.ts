@@ -11,12 +11,15 @@
 
 import * as React from "react";
 import { create } from "zustand";
+import { gradients } from "./gradients";
 import type {
   BadgeProps,
   ButtonProps,
   CanvasTool,
   ColourFieldProps,
   DevelopOverlayState,
+  HandleDotProps,
+  HandleRingProps,
   ListProps,
   ListRowProps,
   Mask,
@@ -212,6 +215,36 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
 
   const escapeTakers: (() => void)[] = [];
   const e = React.createElement;
+
+  // Core's handles, drawn as plain marks that keep what they were given, with
+  // core's default cursor. While a pick-drag tool is held a grab gives way, as
+  // core's does: it takes no pointer, so its events never reach it. A label
+  // makes the grab focusable.
+  const useGrab = (kind: string, { hot, selected, cursor, title, label, ...rest }: Omit<HandleDotProps, "at">, area: string, fallback: string) => {
+    const picking = pickDrag((s) => s.held);
+    const grabs = rest.onPointerDown !== undefined && !picking;
+    const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-")));
+    return {
+      props: {
+        "data-handle": kind,
+        "data-hot": String(hot === true),
+        "data-selected": String(selected === true),
+        "data-cursor": cursor ?? fallback,
+        "pointer-events": grabs ? area : "none",
+        ...(label ? { tabIndex: 0, role: "button", "aria-label": label } : {}),
+        ...(grabs ? rest : data),
+      },
+      title: title ? e("title", null, title) : null,
+    };
+  };
+  const HandleDot = ({ at, swatch, glyph, ...props }: HandleDotProps) => {
+    const g = useGrab("dot", props, "all", "crop-move");
+    return e("circle", { cx: at.x, cy: at.y, "data-swatch": swatch, "data-glyph": glyph, ...g.props }, g.title);
+  };
+  const HandleRing = ({ at, radius, dashed, ...props }: HandleRingProps) => {
+    const g = useGrab("ring", props, "stroke", "crop-resize-ew");
+    return e("circle", { cx: at.x, cy: at.y, r: radius, "data-dashed": String(dashed === true), ...g.props }, g.title);
+  };
   const tokens = new Proxy({}, { get: (_t, k) => `var(--${String(k)})` });
   const ui = {
     SegmentedControl: (props: SegmentedControlProps) =>
@@ -252,6 +285,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       };
     },
     tokens,
+    gradients,
   };
 
   const members = {
@@ -269,6 +303,8 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       useDevelopOverlay,
       useParamScope,
       usePickDragHeld: () => pickDrag((s) => s.held),
+      HandleDot,
+      HandleRing,
       setCanvasTool: (tool: CanvasTool | null) => {
         if (tool) {
           pickDrag.setState({ held: false });

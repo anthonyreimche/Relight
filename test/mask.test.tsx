@@ -57,13 +57,13 @@ afterEach(() => {
 
 // jsdom has no pointer capture.
 const captured = new Set<number>();
-Object.assign(HTMLElement.prototype, {
+Object.assign(Element.prototype, {
   setPointerCapture: (id: number) => void captured.add(id),
   releasePointerCapture: (id: number) => void captured.delete(id),
   hasPointerCapture: (id: number) => captured.has(id),
 });
 
-const press = (el: HTMLElement, x: number, y: number, type: "pointerDown" | "pointerMove" | "pointerUp") =>
+const press = (el: Element, x: number, y: number, type: "pointerDown" | "pointerMove" | "pointerUp") =>
   fireEvent[type](el, { clientX: x, clientY: y, pointerId: 1, button: 0 });
 
 describe("Relight's panel in a mask", () => {
@@ -121,7 +121,7 @@ describe("Relight's panel in a mask", () => {
     const overlay = render(<RelightOverlay />);
     expect(overlay.container.querySelector("[data-relight-light]")).toBeNull();
     const tool = render(<rig.CanvasToolHost />);
-    const handles = tool.container.querySelectorAll<HTMLElement>("[data-relight-light]");
+    const handles = tool.container.querySelectorAll<SVGElement>("[data-relight-light]");
     expect(handles).toHaveLength(1);
     const x0 = 100 + 0.4 * 600;
     const y0 = 50 + 0.4 * 400;
@@ -181,7 +181,7 @@ describe("placing a mask's lights", () => {
     const { rig, slot, tool } = placing();
     expect(rig.canvasTool()).toMatchObject({ zoomable: true });
     expect(slot.container.querySelector("[data-relight-light]")).toBeNull();
-    const handle = tool.container.querySelector<HTMLElement>("[data-relight-light='0']");
+    const handle = tool.container.querySelector<SVGElement>("[data-relight-light='0']");
     if (!handle) throw new Error("no handle on the canvas tool");
     const x0 = 100 + 0.4 * 600;
     const y0 = 50 + 0.4 * 400;

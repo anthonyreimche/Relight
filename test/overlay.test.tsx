@@ -9,6 +9,7 @@ import { RelightOverlay } from "../src/Overlay";
 import { deriveAll, readParams } from "../src/params";
 import { React } from "../src/rt";
 import { store } from "../src/store";
+import { lightCss } from "../src/styles";
 import { fakeApi } from "./support/fake-api";
 
 const light = (over: Partial<Light> = {}): Light => ({ u: 0.25, v: 0.5, ...NEW_LIGHT, ...over });
@@ -22,7 +23,7 @@ function setup(lights: Light[] = [light()]) {
   act(() => store().getState().place(true));
   const view = render(<RelightOverlay />);
   const handle = (i: number) => {
-    const el = view.container.querySelector<HTMLElement>(`[data-relight-light="${i}"]`);
+    const el = view.container.querySelector<SVGElement>(`[data-relight-light="${i}"]`);
     if (!el) throw new Error(`no handle ${i}`);
     return el;
   };
@@ -36,14 +37,14 @@ afterEach(() => {
 
 // jsdom has no pointer capture.
 const captured = new Set<number>();
-Object.assign(HTMLElement.prototype, {
+Object.assign(Element.prototype, {
   setPointerCapture: (id: number) => void captured.add(id),
   releasePointerCapture: (id: number) => void captured.delete(id),
   hasPointerCapture: (id: number) => captured.has(id),
 });
 
 // jsdom lays nothing out: the overlay root sits at the origin, unzoomed.
-const press = (el: HTMLElement, x: number, y: number, type: "pointerDown" | "pointerMove" | "pointerUp") =>
+const press = (el: Element, x: number, y: number, type: "pointerDown" | "pointerMove" | "pointerUp") =>
   fireEvent[type](el, { clientX: x, clientY: y, pointerId: 1, button: 0 });
 
 describe("RelightOverlay", () => {
@@ -55,9 +56,35 @@ describe("RelightOverlay", () => {
 
   it("draws each light at its place on the photo", () => {
     const { handle } = setup([light(), light({ u: 0.75, v: 0.25 })]);
-    expect(handle(0).style.left).toBe(`${100 + 0.25 * 600 - 8}px`);
-    expect(handle(0).style.top).toBe(`${50 + 0.5 * 400 - 8}px`);
-    expect(handle(1).style.left).toBe(`${100 + 0.75 * 600 - 8}px`);
+    expect(handle(0).getAttribute("cx")).toBe(`${100 + 0.25 * 600}`);
+    expect(handle(0).getAttribute("cy")).toBe(`${50 + 0.5 * 400}`);
+    expect(handle(1).getAttribute("cx")).toBe(`${100 + 0.75 * 600}`);
+  });
+
+  it("draws each light as core's dot showing its colour, the chosen one at full strength", () => {
+    const warm = light({ hue: 30, saturation: 60 });
+    const { handle } = setup([warm, light({ u: 0.75 })]);
+    act(() => store().getState().select(1));
+    expect(handle(0).getAttribute("data-handle")).toBe("dot");
+    expect(handle(0).getAttribute("data-swatch")).toBe(lightCss(warm));
+    expect(handle(0).getAttribute("data-cursor")).toBe("crop-move");
+    expect(handle(0).getAttribute("aria-label")).toBe("Light 1");
+    expect(handle(0).querySelector("title")?.textContent).toBe("Light 1: drag to move, Delete to remove");
+    expect(handle(0).getAttribute("data-selected")).toBe("false");
+    expect(handle(1).getAttribute("data-selected")).toBe("true");
+  });
+
+  it("dims a light that gives none", () => {
+    const { handle } = setup([light(), light({ intensity: 0 })]);
+    expect(handle(0).closest("[data-relight-dim]")).toBeNull();
+    expect(handle(1).closest("[data-relight-dim]")?.getAttribute("opacity")).toBe("0.5");
+  });
+
+  it("draws no colour of its own but the lights'", () => {
+    const { view } = setup();
+    act(() => store().getState().select(0));
+    const html = view.container.innerHTML.replaceAll(lightCss(light()), "");
+    expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|var\(--color-accent/i);
   });
 
   it("draws nothing while no panel shows or before the canvas lays out", () => {
@@ -136,15 +163,15 @@ describe("RelightOverlay", () => {
 
   it("lets a press through to the photo while its Colour eyedropper holds the pick-drag tool", () => {
     const { rig, handle, params } = setup();
-    expect(handle(0).style.pointerEvents).toBe("auto");
+    expect(handle(0).getAttribute("pointer-events")).toBe("all");
     act(() => rig.setPickDragHeld(true));
-    expect(handle(0).style.pointerEvents).toBe("none");
+    expect(handle(0).getAttribute("pointer-events")).toBe("none");
     press(handle(0), 250, 250, "pointerDown");
     press(handle(0), 310, 290, "pointerMove");
     expect(store().getState().selected).toBe(-1);
     expect(params().lights[0]).toMatchObject({ u: 0.25, v: 0.5 });
     act(() => rig.setPickDragHeld(false));
-    expect(handle(0).style.pointerEvents).toBe("auto");
+    expect(handle(0).getAttribute("pointer-events")).toBe("all");
   });
 
   it("lets Escape close only the Colour eyedropper while it is armed, keeping the lights and the chosen one", () => {
@@ -169,17 +196,27 @@ describe("RelightOverlay", () => {
     expect(rig.commits).toEqual([]);
   });
 
-  it("rings the chosen light's falloff", () => {
+  it("rings the chosen light's falloff with core's dashed ring, a mark the pointer passes through", () => {
     const { view } = setup([light({ falloff: 80 })]);
     act(() => store().getState().select(0));
-    const ring = view.container.querySelector<HTMLElement>("[data-relight-ring]");
+    const ring = view.container.querySelector("[data-relight-ring]");
     // Long edges to the host's UV radius (a fraction of the height) at aspect 1.5, then to pixels.
-    expect(ring?.style.width).toBe(`${2 * falloffRadius(80) * 1.5 * 400}px`);
+    expect(Number(ring?.getAttribute("r"))).toBeCloseTo(falloffRadius(80) * 1.5 * 400, 9);
+    expect([ring?.getAttribute("cx"), ring?.getAttribute("cy")]).toEqual([`${100 + 0.25 * 600}`, `${50 + 0.5 * 400}`]);
+    expect(ring?.getAttribute("data-handle")).toBe("ring");
+    expect(ring?.getAttribute("data-dashed")).toBe("true");
+    expect(ring?.getAttribute("pointer-events")).toBe("none");
+  });
+
+  it("focuses a light on its press, so Delete reaches it", () => {
+    const { handle } = setup();
+    press(handle(0), 250, 250, "pointerDown");
+    expect(document.activeElement).toBe(handle(0));
   });
 
   it("removes the focused light with Delete", () => {
     const { rig, handle, params } = setup([light(), light({ u: 0.9 })]);
-    expect(handle(0).dataset.ownKeys?.split(" ")).toEqual(["Delete", "Backspace"]);
+    expect(handle(0).getAttribute("data-own-keys")?.split(" ")).toEqual(["Delete", "Backspace"]);
     fireEvent.keyDown(handle(0), { key: "Delete" });
     expect(params().lights.map((l) => l.u)).toEqual([0.9]);
     expect(rig.commits).toEqual(["Relight remove light"]);
