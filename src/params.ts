@@ -3,10 +3,11 @@
 // (place: u, v, height, falloff; tone: intensity, warmth, hue, saturation)
 // and a count. Warmth is 1.0.0's light colour, written as 0 since: an edit
 // that has one reads as its hue and saturation, and renders as it did.
-// Four keys are derived and stored with the edit: `on` (the stage changes the
+// Four keys are computed and stored with the edit: `on` (the stage changes the
 // photo), `lit` (some light shines), and the two passes' draw counts, so an
 // untouched or reset photo runs no pass, and the renderer leaves the stage out
-// while `on` is 0.
+// while `on` is 0. They never count as an edit, and an export works them out
+// afresh (computeUniforms).
 
 import { DEFAULT_PARAMS, LEVELS, MAX_LIGHTS, POSITION_LIMIT, RANGE, isActive, isLit, warmthColour, type Light, type Params } from "./model";
 
@@ -103,6 +104,14 @@ export function deriveAll(p: Params): Patch {
     [key("levels")]: lit ? LEVELS : 0,
     [key("shade")]: lit ? 1 : 0,
   };
+}
+
+const COMPUTED = ["on", "lit", "levels", "shade"] as const;
+
+/** The stage's computed uniforms for a stored edit, by uniform key. */
+export function computedKeys(bag: Bag): Record<(typeof COMPUTED)[number], number> {
+  const derived = deriveAll(readParams(bag));
+  return { on: Number(derived[key("on")]), lit: Number(derived[key("lit")]), levels: Number(derived[key("levels")]), shade: Number(derived[key("shade")]) };
 }
 
 export function resetPatch(): Patch {

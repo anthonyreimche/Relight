@@ -105,6 +105,7 @@ describe("Relight's panel in a mask", () => {
     expect(rig.params()).toEqual(deriveAll(PHOTO));
     act(() => sliderIn(view.container, "Ambient").onCommit?.());
     expect(rig.commits).toEqual(["Relight ambient"]);
+    expect(rig.details).toEqual(["60"]);
   });
 
   it("adds a light to the mask, and its handle on the canvas moves the mask's light", () => {

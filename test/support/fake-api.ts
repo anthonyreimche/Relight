@@ -43,7 +43,7 @@ export interface FakeDevelop {
   params: { masks: Mask[] };
   setDynParams(patch: Record<string, unknown>): void;
   setParam(key: "masks", value: Mask[]): void;
-  commitEdit(label: string): Promise<void>;
+  commitEdit(label: string, options?: { detail?: string }): Promise<void>;
 }
 
 export interface Rect {
@@ -64,6 +64,8 @@ export interface Rig {
   params(): Readonly<Record<string, unknown>>;
   /** Undo steps, in order. */
   commits: string[];
+  /** The detail each undo step was committed with, by commit. */
+  details: (string | undefined)[];
   /** Every setViewValues call, in order. */
   viewValues: (Record<string, unknown> | null)[];
   sliders(root: ParentNode): SliderProps[];
@@ -103,6 +105,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const stylesheets: StylesheetContribution[] = [];
   const unregistered: string[] = [];
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const viewValues: (Record<string, unknown> | null)[] = [];
   const sliderProps = new Map<number, SliderProps>();
   let nextSlider = 0;
@@ -116,7 +119,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     params: { masks: [] },
     setDynParams: (patch) => set((s) => ({ paramBag: { ...s.paramBag, ...patch } })),
     setParam: (_key, masks) => set((s) => ({ params: { ...s.params, masks } })),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => void (commits.push(label), details.push(options?.detail)),
   }));
 
   // Core's scope: the photo's bag outside a mask sub-panel, the mask's inside.
@@ -148,7 +151,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
         });
         develop.getState().setParam("masks", masks);
       },
-      commit: (label) => void commits.push(label),
+      commit: (label, options) => void (commits.push(label), details.push(options?.detail)),
     };
   }
   function MaskScope({ maskId, children }: { maskId: string; children?: React.ReactNode }) {
@@ -333,6 +336,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     unregistered,
     params: () => develop.getState().paramBag,
     commits,
+    details,
     viewValues,
     replace: (bag) => develop.setState({ paramBag: { ...bag } }),
     masks: () => develop.getState().params.masks,

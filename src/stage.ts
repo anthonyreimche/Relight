@@ -17,16 +17,19 @@ import {
   type InputEncoding,
 } from "./glsl";
 import { DEFAULT_PARAMS, LEVELS, MAX_LIGHTS, RANGE } from "./model";
-import { STAGE_ID, VIEW_STAGE_ID } from "./params";
+import { STAGE_ID, VIEW_STAGE_ID, computedKeys } from "./params";
 import type { ProcessingStageContribution, StagePass, UniformDeclaration } from "./safelight";
 
-const float = (key: string, value: number, range?: UniformDeclaration["range"], label?: string): UniformDeclaration => ({
+const float = (key: string, value: number, range?: UniformDeclaration["range"], label?: string, extra: Partial<UniformDeclaration> = {}): UniformDeclaration => ({
   key,
   glslType: "float",
   default: value,
   ...(range ? { range: { ...range } } : {}),
   ...(label ? { label } : {}),
+  ...extra,
 });
+
+const computedFloat = (key: string, range: UniformDeclaration["range"]): UniformDeclaration => float(key, 0, range, undefined, { computed: true });
 
 const lightArray = (key: string): UniformDeclaration => ({
   key,
@@ -40,10 +43,10 @@ const SWITCH = { min: 0, max: 1, step: 1 };
 
 const detail = () => float("detail", DEFAULT_PARAMS.detail, RANGE.detail, "detail");
 const depth = () => float("depth", DEFAULT_PARAMS.depth, RANGE.depth, "depth");
-const invert = () => float("invert", 0, SWITCH, "invert");
+const invert = () => float("invert", 0, SWITCH, "invert", { display: { options: ["Off", "On"] } });
 const ambient = () => float("ambient", DEFAULT_PARAMS.ambient, RANGE.ambient, "ambient");
-const levels = () => float("levels", 0, DRAWS);
-const shade = () => float("shade", 0, SWITCH);
+const levels = () => computedFloat("levels", DRAWS);
+const shade = () => computedFloat("shade", SWITCH);
 
 function surfacePass(encoding: InputEncoding): StagePass {
   return {
@@ -60,8 +63,8 @@ function surfacePass(encoding: InputEncoding): StagePass {
 /** The light stage's uniforms: every stored key, so presets and the param list know them. */
 export function lightUniforms(): UniformDeclaration[] {
   return [
-    float("on", 0, SWITCH),
-    float("lit", 0, SWITCH),
+    computedFloat("on", SWITCH),
+    computedFloat("lit", SWITCH),
     ambient(),
     detail(),
     depth(),
@@ -102,6 +105,7 @@ export function lightStage(): ProcessingStageContribution {
         ],
       },
     ],
+    computeUniforms: ({ paramBag }) => computedKeys(paramBag),
     presetScope: "global",
     dormantWhen: { on: 0 },
     // A mask's copy is given the photo's surface settings (masksOnSurface).

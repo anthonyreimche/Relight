@@ -141,6 +141,7 @@ describe("RelightOverlay", () => {
     expect(rig.commits).toEqual([]);
     press(handle(0), x0 + 63, y0 + 38, "pointerUp");
     expect(rig.commits).toEqual(["Relight move light"]);
+    expect(rig.details).toEqual(["Light 1"]);
   });
 
   it("moves a light by the pointer in layout px under Interface scale, as core's framePoint gives it", () => {
@@ -220,5 +221,6 @@ describe("RelightOverlay", () => {
     fireEvent.keyDown(handle(0), { key: "Delete" });
     expect(params().lights.map((l) => l.u)).toEqual([0.9]);
     expect(rig.commits).toEqual(["Relight remove light"]);
+    expect(rig.details).toEqual(["Light 1"]);
   });
 });

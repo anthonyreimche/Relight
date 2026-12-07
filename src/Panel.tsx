@@ -111,7 +111,7 @@ function PhotoPanel() {
               step={s.range.step}
               defaultValue={s.defaultValue}
               onChange={(v) => setParams(photoTarget, { [s.key]: v })}
-              onCommit={() => photoTarget.commit(s.label.toLowerCase())}
+              onCommit={() => photoTarget.commit(s.label.toLowerCase(), String(snap(s.read(p), s.range.step)))}
             />
           ))}
           <Toggle
@@ -205,7 +205,7 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
         step={RANGE.ambient.step}
         defaultValue={100}
         onChange={(ambient) => setParams(target, { ambient })}
-        onCommit={() => target.commit("ambient")}
+        onCommit={() => target.commit("ambient", String(snap(p.ambient, RANGE.ambient.step)))}
       />
       <Button
         size="sm"
@@ -277,7 +277,7 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
                     onChange={(c) =>
                       setLight(target, chosen, { hue: Math.round(c.hue), saturation: Math.round(c.saturation ?? editing.saturation) })
                     }
-                    onCommit={() => target.commit("light colour")}
+                    onCommit={() => target.commit("light colour", `Light ${chosen + 1} colour ${Math.round(editing.hue)}° · ${Math.round(editing.saturation)}%`)}
                   />
                 ) : null}
                 <Slider
@@ -289,7 +289,7 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
                   defaultValue={s.defaultValue}
                   trackBackground={s.track?.(editing)}
                   onChange={(v) => setLight(target, chosen, { [s.key]: v })}
-                  onCommit={() => target.commit(`light ${s.label.toLowerCase()}`)}
+                  onCommit={() => target.commit(`light ${s.label.toLowerCase()}`, `Light ${chosen + 1} ${s.label.toLowerCase()} ${snap(s.read(editing), s.range.step)}`)}
                 />
               </React.Fragment>
             ))}

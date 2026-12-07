@@ -135,7 +135,7 @@ function LightHandles() {
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (d.moved) target.commit("move light");
+    if (d.moved) target.commit("move light", `Light ${d.index + 1}`);
   };
 
   const onKey = (i: number) => (e: KeyboardEvent<SVGElement>) => {

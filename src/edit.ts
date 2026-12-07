@@ -14,7 +14,7 @@ import { store } from "./store";
 export interface Target {
   read(): Params;
   write(next: Params): void;
-  commit(what: string): void;
+  commit(what: string, detail?: string): void;
 }
 
 const photoParams = (): Params => readParams(api.stores.useDevelopStore.getState().paramBag);
@@ -32,7 +32,7 @@ export const photoTarget: Target = {
     const masks = masksOnSurface(state.params.masks, bag);
     if (masks) state.setParam("masks", masks);
   },
-  commit: (what) => void api.stores.useDevelopStore.getState().commitEdit(`Relight ${what}`),
+  commit: (what, detail) => void api.stores.useDevelopStore.getState().commitEdit(`Relight ${what}`, detail ? { detail } : undefined),
 };
 
 /** A mask's Ambient and lights, on the photo's surface settings. While the
@@ -43,7 +43,7 @@ export function maskTarget(scope: ParamScope): Target {
   return {
     read: () => withSurface(readParams(scope.getParams()), photoParams()),
     write: (next) => scope.setParams(deriveAll(withSurface(next, photoParams()))),
-    commit: (what) => scope.commit(`Relight ${what}`),
+    commit: (what, detail) => scope.commit(`Relight ${what}`, detail ? { detail } : undefined),
   };
 }
 
@@ -60,7 +60,7 @@ export function addLight(target: Target, u: number, v: number): number {
   const p = target.read();
   if (p.lights.length >= MAX_LIGHTS) return -1;
   target.write({ ...p, lights: [...p.lights, { u: clampPosition(u), v: clampPosition(v), ...NEW_LIGHT }] });
-  target.commit("add light");
+  target.commit("add light", `Light ${p.lights.length + 1}`);
   return p.lights.length;
 }
 
@@ -73,7 +73,7 @@ export function removeLight(target: Target, i: number): void {
   const p = target.read();
   if (i < 0 || i >= p.lights.length) return;
   target.write({ ...p, lights: p.lights.filter((_, j) => j !== i) });
-  target.commit("remove light");
+  target.commit("remove light", `Light ${i + 1}`);
 }
 
 /** A live change of light `i`, uncommitted. */

@@ -201,15 +201,24 @@ function D(e) {
 		[x("shade")]: +!!i
 	};
 }
-function ie() {
+function ie(e) {
+	let t = D(E(e));
+	return {
+		on: Number(t[x("on")]),
+		lit: Number(t[x("lit")]),
+		levels: Number(t[x("levels")]),
+		shade: Number(t[x("shade")])
+	};
+}
+function ae() {
 	return [...y, ...b].map(x);
 }
-var ae = [
+var oe = [
 	"on",
 	"lit",
 	"levels",
 	"shade"
-], oe = [
+], se = [
 	"ambient",
 	"detail",
 	"depth",
@@ -218,15 +227,15 @@ var ae = [
 	"lightPlace",
 	"lightTone"
 ];
-function se(e) {
-	if (!oe.some((t) => x(t) in e)) return null;
+function ce(e) {
+	if (!se.some((t) => x(t) in e)) return null;
 	let t = D(E(e));
-	if (!ae.some((n) => {
+	if (!oe.some((n) => {
 		let r = e[x(n)];
 		return (C(r) ? r : 0) !== t[x(n)];
 	})) return null;
 	let n = {};
-	for (let e of ae) n[x(e)] = t[x(e)];
+	for (let e of oe) n[x(e)] = t[x(e)];
 	return n;
 }
 function O(e, t) {
@@ -237,15 +246,15 @@ function O(e, t) {
 		invert: t.invert
 	};
 }
-var ce = [
+var le = [
 	"depth",
 	"detail",
 	"invert"
 ];
-function le(e, t) {
+function ue(e, t) {
 	let n = E(t), r = D(n), i = !1, a = e.map((e) => {
 		let t = e.bag;
-		return !t || !oe.some((e) => x(e) in t) || ce.every((e) => t[x(e)] === r[x(e)]) ? e : (i = !0, {
+		return !t || !se.some((e) => x(e) in t) || le.every((e) => t[x(e)] === r[x(e)]) ? e : (i = !0, {
 			...e,
 			bag: {
 				...t,
@@ -255,7 +264,7 @@ function le(e, t) {
 	});
 	return i ? a : null;
 }
-function ue(e, t) {
+function de(e, t) {
 	return e === 0 ? null : {
 		[S("view")]: e,
 		[S("detail")]: t.detail,
@@ -271,13 +280,13 @@ function ue(e, t) {
 //#endregion
 //#region src/rt.ts
 var k, A;
-function de(e) {
+function fe(e) {
 	A = e, k = e.react;
 }
 //#endregion
 //#region src/store.ts
 var j = null;
-function fe() {
+function pe() {
 	j = A.stores.create()((e) => ({
 		selected: -1,
 		view: 0,
@@ -325,55 +334,55 @@ var N = () => E(A.stores.useDevelopStore.getState().paramBag), P = {
 	write: (e) => {
 		let t = A.stores.useDevelopStore.getState(), n = N(), r = D(e);
 		if (t.setDynParams(r), n.depth === e.depth && n.detail === e.detail && n.invert === e.invert) return;
-		let i = le(t.params.masks, r);
+		let i = ue(t.params.masks, r);
 		i && t.setParam("masks", i);
 	},
-	commit: (e) => void A.stores.useDevelopStore.getState().commitEdit(`Relight ${e}`)
+	commit: (e, t) => void A.stores.useDevelopStore.getState().commitEdit(`Relight ${e}`, t ? { detail: t } : void 0)
 };
-function F(e) {
+function me(e) {
 	return {
 		read: () => O(E(e.getParams()), N()),
 		write: (t) => e.setParams(D(O(t, N()))),
-		commit: (t) => e.commit(`Relight ${t}`)
+		commit: (t, n) => e.commit(`Relight ${t}`, n ? { detail: n } : void 0)
 	};
 }
-function pe() {
+function he() {
 	let e = M().getState().scope;
-	return e ? F(e) : P;
+	return e ? me(e) : P;
 }
-var I = (e) => Math.min(Math.max(e, t.min), t.max);
-function me(e, t, n) {
+var F = (e) => Math.min(Math.max(e, t.min), t.max);
+function ge(e, t, n) {
 	let r = e.read();
 	return r.lights.length >= 4 ? -1 : (e.write({
 		...r,
 		lights: [...r.lights, {
-			u: I(t),
-			v: I(n),
+			u: F(t),
+			v: F(n),
 			...a
 		}]
-	}), e.commit("add light"), r.lights.length);
+	}), e.commit("add light", `Light ${r.lights.length + 1}`), r.lights.length);
 }
-var L = ["Delete", "Backspace"];
-function R(e, t) {
+var I = ["Delete", "Backspace"];
+function _e(e, t) {
 	let n = e.read();
 	t < 0 || t >= n.lights.length || (e.write({
 		...n,
 		lights: n.lights.filter((e, n) => n !== t)
-	}), e.commit("remove light"));
+	}), e.commit("remove light", `Light ${t + 1}`));
 }
-function z(e, t, n) {
+function L(e, t, n) {
 	let r = e.read(), i = r.lights[t];
 	if (!i) return;
 	let a = {
 		...i,
 		...n
 	};
-	a.u = I(a.u), a.v = I(a.v), e.write({
+	a.u = F(a.u), a.v = F(a.v), e.write({
 		...r,
 		lights: r.lights.map((e, n) => n === t ? a : e)
 	});
 }
-function B(e, t) {
+function R(e, t) {
 	e.write({
 		...e.read(),
 		...t
@@ -381,7 +390,7 @@ function B(e, t) {
 }
 //#endregion
 //#region src/mapping.ts
-function he(e) {
+function ve(e) {
 	let { rect: t, toScreen: n, toImage: r, radiusToScreen: i, imageAspect: a } = e;
 	return !t || !n || !r || !i ? null : {
 		rect: t,
@@ -391,36 +400,36 @@ function he(e) {
 		imageAspect: a
 	};
 }
-function ge(e, t) {
+function ye(e, t) {
 	return e * Math.max(t, 1);
 }
 //#endregion
 //#region src/styles.ts
-var V = "safelight-relight", _e = "relight.styles", H = {
-	panel: `${V}-panel`,
-	swatch: `${V}-swatch`,
-	editor: `${V}-editor`
+var z = "safelight-relight", be = "relight.styles", B = {
+	panel: `${z}-panel`,
+	swatch: `${z}-swatch`,
+	editor: `${z}-editor`
 };
-function ve({ hue: e, saturation: t }) {
+function xe({ hue: e, saturation: t }) {
 	let [n, r, i] = f(e, t).map((e) => Math.round(255 * e));
 	return `rgb(${n}, ${r}, ${i})`;
 }
-function ye(e) {
+function Se(e) {
 	return `
-:where(.${H.panel} > :not(:last-child)) { margin-block: 0 0.5rem; }
-:where(.${H.swatch}) { height: 0.625rem; width: 0.625rem; flex-shrink: 0; border-radius: 9999px; border: 1px solid ${e.borderSubtle}; }
-:where(.${H.editor}) { border-top: 1px solid ${e.borderSubtle}; padding-top: 0.5rem; }
+:where(.${B.panel} > :not(:last-child)) { margin-block: 0 0.5rem; }
+:where(.${B.swatch}) { height: 0.625rem; width: 0.625rem; flex-shrink: 0; border-radius: 9999px; border: 1px solid ${e.borderSubtle}; }
+:where(.${B.editor}) { border-top: 1px solid ${e.borderSubtle}; padding-top: 0.5rem; }
 `;
 }
 //#endregion
 //#region src/Overlay.tsx
-var be = {
-	overlay: Se,
+var Ce = {
+	overlay: Te,
 	zoomable: !0,
 	onEscape: () => M().getState().place(!1)
 };
-function xe() {
-	let e = A.develop.useDevelopOverlay(), t = he(e), n = M()((e) => e.placing && e.panels > 0), r = M()((e) => e.scope !== null), i = A.develop.usePickDragHeld(), a = n && r && !i, o = A.develop.useCanvasToolHeld(), s = k.useRef(!1);
+function we() {
+	let e = A.develop.useDevelopOverlay(), t = ve(e), n = M()((e) => e.placing && e.panels > 0), r = M()((e) => e.scope !== null), i = A.develop.usePickDragHeld(), a = n && r && !i, o = A.develop.useCanvasToolHeld(), s = k.useRef(!1);
 	k.useEffect(() => {
 		let e = t;
 		if (!e) return;
@@ -438,19 +447,19 @@ function xe() {
 	]);
 	let c = n && !i;
 	return k.useEffect(() => c ? A.ui.onEscape(() => M().getState().place(!1)) : void 0, [c]), k.useEffect(() => {
-		if (a) return A.develop.setCanvasTool(be), () => A.develop.setCanvasTool(null);
+		if (a) return A.develop.setCanvasTool(Ce), () => A.develop.setCanvasTool(null);
 	}, [a]), k.useEffect(() => {
 		a ? o ? s.current = !0 : s.current && (s.current = !1, M().getState().place(!1)) : s.current = !1;
-	}, [a, o]), a ? null : /* @__PURE__ */ k.createElement(Se, null);
+	}, [a, o]), a ? null : /* @__PURE__ */ k.createElement(Te, null);
 }
-function Se() {
-	let e = he(A.develop.useDevelopOverlay());
+function Te() {
+	let e = ve(A.develop.useDevelopOverlay());
 	A.stores.useDevelopStore((e) => e.paramBag), A.stores.useDevelopStore((e) => e.params.masks), M()((e) => e.scope);
 	let t = A.stores.useDevelopStore((e) => e.photoId), n = M()((e) => e.placing && e.panels > 0), r = M()((e) => e.selected), i = k.useRef(null), a = k.useRef(null);
 	k.useEffect(() => {
 		a.current = null;
 	}, [t]);
-	let o = pe(), s = o.read().lights;
+	let o = he(), s = o.read().lights;
 	if (!e || !n || !t || s.length === 0) return null;
 	let c = e, l = (e) => i.current ? A.develop.framePoint(i.current, e.clientX, e.clientY) : null, d = (e) => (t) => {
 		if (t.button !== 0) return;
@@ -473,15 +482,15 @@ function Se() {
 		let n = l(e);
 		if (!n) return;
 		let r = c.toImage(n.x - t.grab.x, n.y - t.grab.y);
-		t.moved = !0, z(o, t.index, {
+		t.moved = !0, L(o, t.index, {
 			u: r.x,
 			v: r.y
 		});
 	}, p = (e) => {
 		let t = a.current;
-		t && t.pointerId === e.pointerId && (a.current = null, e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), t.moved && o.commit("move light"));
+		t && t.pointerId === e.pointerId && (a.current = null, e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), t.moved && o.commit("move light", `Light ${t.index + 1}`));
 	}, m = (e) => (t) => {
-		L.includes(t.key) && (t.preventDefault(), t.stopPropagation(), R(o, e), M().getState().select(-1));
+		I.includes(t.key) && (t.preventDefault(), t.stopPropagation(), _e(o, e), M().getState().select(-1));
 	}, h = r >= 0 && r < s.length ? s[r] : null, { HandleDot: g, HandleRing: _ } = A.develop;
 	return /* @__PURE__ */ k.createElement("div", {
 		ref: i,
@@ -502,15 +511,15 @@ function Se() {
 	}, h ? /* @__PURE__ */ k.createElement(_, {
 		"data-relight-ring": "",
 		at: c.toScreen(h.u, h.v),
-		radius: c.radiusToScreen(ge(u(h.falloff), c.imageAspect)),
+		radius: c.radiusToScreen(ye(u(h.falloff), c.imageAspect)),
 		dashed: !0
 	}) : null, s.map((e, t) => {
 		let n = /* @__PURE__ */ k.createElement(g, {
 			key: t,
 			"data-relight-light": t,
-			"data-own-keys": L.join(" "),
+			"data-own-keys": I.join(" "),
 			at: c.toScreen(e.u, e.v),
-			swatch: ve(e),
+			swatch: xe(e),
 			selected: t === r,
 			label: `Light ${t + 1}`,
 			title: `Light ${t + 1}: drag to move, Delete to remove`,
@@ -529,7 +538,7 @@ function Se() {
 }
 //#endregion
 //#region src/Panel.tsx
-var Ce = "The shape Relight reads from the photo: brighter parts stand nearer. Lights fall across this shape, so they model the subject instead of laying a flat glow on it.", we = [
+var Ee = "The shape Relight reads from the photo: brighter parts stand nearer. Lights fall across this shape, so they model the subject instead of laying a flat glow on it.", De = [
 	{
 		value: "0",
 		label: "Photo",
@@ -545,7 +554,7 @@ var Ce = "The shape Relight reads from the photo: brighter parts stand nearer. L
 		label: "Height",
 		title: "Preview the surface's height: lighter is nearer"
 	}
-], Te = { paramBag: { [x("on")]: 0 } }, Ee = "Lit on the photo's surface: Depth, Detail and Invert are set in the Relight panel.", De = (e) => e === "1" ? 1 : e === "2" ? 2 : 0, U = (e, t) => Math.round(e / t) * t, Oe = [{
+], Oe = { paramBag: { [x("on")]: 0 } }, ke = "Lit on the photo's surface: Depth, Detail and Invert are set in the Relight panel.", Ae = (e) => e === "1" ? 1 : e === "2" ? 2 : 0, V = (e, t) => Math.round(e / t) * t, je = [{
 	key: "depth",
 	label: "Depth",
 	range: o.depth,
@@ -559,7 +568,7 @@ var Ce = "The shape Relight reads from the photo: brighter parts stand nearer. L
 	defaultValue: 50,
 	read: (e) => e.detail,
 	tip: "Higher follows fine texture, lower follows broad shapes"
-}], ke = [
+}], Me = [
 	{
 		key: "intensity",
 		label: "Intensity",
@@ -598,60 +607,60 @@ var Ce = "The shape Relight reads from the photo: brighter parts stand nearer. L
 		track: (e) => A.ui.gradients.saturation(e.hue, { toRgb: f })
 	}
 ];
-function Ae() {
+function Ne() {
 	let e = A.develop.useParamScope();
-	return e.maskId === null ? /* @__PURE__ */ k.createElement(je, null) : /* @__PURE__ */ k.createElement(Me, { scope: e });
+	return e.maskId === null ? /* @__PURE__ */ k.createElement(Pe, null) : /* @__PURE__ */ k.createElement(Fe, { scope: e });
 }
-function je() {
+function Pe() {
 	let { Slider: e } = A.components, { SegmentedControl: t, Section: n, Stack: r, Toggle: i } = A.ui, a = A.stores.useDevelopStore((e) => e.paramBag), o = M()((e) => e.view), s = E(a);
 	return /* @__PURE__ */ k.createElement("div", {
-		className: H.panel,
+		className: B.panel,
 		style: { padding: 12 }
 	}, /* @__PURE__ */ k.createElement(n, {
 		title: "Surface",
-		titleTip: Ce
+		titleTip: Ee
 	}, /* @__PURE__ */ k.createElement(t, {
 		size: "sm",
 		value: String(o),
-		options: we,
-		onChange: (e) => M().getState().setView(De(e))
-	}), /* @__PURE__ */ k.createElement(r, { gap: 2 }, Oe.map((t) => /* @__PURE__ */ k.createElement(e, {
+		options: De,
+		onChange: (e) => M().getState().setView(Ae(e))
+	}), /* @__PURE__ */ k.createElement(r, { gap: 2 }, je.map((t) => /* @__PURE__ */ k.createElement(e, {
 		key: t.key,
 		label: t.label,
 		title: t.tip,
-		value: U(t.read(s), t.range.step),
+		value: V(t.read(s), t.range.step),
 		min: t.range.min,
 		max: t.range.max,
 		step: t.range.step,
 		defaultValue: t.defaultValue,
-		onChange: (e) => B(P, { [t.key]: e }),
-		onCommit: () => P.commit(t.label.toLowerCase())
+		onChange: (e) => R(P, { [t.key]: e }),
+		onCommit: () => P.commit(t.label.toLowerCase(), String(V(t.read(s), t.range.step)))
 	})), /* @__PURE__ */ k.createElement(i, {
 		label: "Invert",
 		title: "Darker is nearer: for photos where the subject is darker than what's behind it",
 		checked: s.invert,
 		onChange: (e) => {
-			B(P, { invert: e }), P.commit("invert");
+			R(P, { invert: e }), P.commit("invert");
 		}
-	}))), /* @__PURE__ */ k.createElement(Ne, {
+	}))), /* @__PURE__ */ k.createElement(Ie, {
 		target: P,
 		p: s,
 		scope: null
 	}));
 }
-function Me({ scope: e }) {
+function Fe({ scope: e }) {
 	let { maskId: t } = e;
 	A.stores.useDevelopStore((e) => e.params.masks);
-	let n = F(e);
+	let n = me(e);
 	return k.useEffect(() => {
 		if (t !== null) return M().getState().editScope(e), () => M().getState().leaveMask(t);
-	}, [t]), /* @__PURE__ */ k.createElement("div", { className: H.panel }, /* @__PURE__ */ k.createElement(Ne, {
+	}, [t]), /* @__PURE__ */ k.createElement("div", { className: B.panel }, /* @__PURE__ */ k.createElement(Ie, {
 		target: n,
 		p: n.read(),
 		scope: e
 	}));
 }
-function Ne({ target: e, p: t, scope: n }) {
+function Ie({ target: e, p: t, scope: n }) {
 	let { Slider: r } = A.components, { Badge: i, Button: a, ColourField: s, List: c, ListRow: l, Section: u, Stack: d } = A.ui, m = M()((e) => (e.scope?.maskId ?? null) === (n?.maskId ?? null)), h = M()((e) => e.selected), g = M()((e) => e.placing) && m, _ = m && h >= 0 && h < t.lights.length ? h : -1, v = () => {
 		m || M().getState().editScope(n);
 	};
@@ -660,26 +669,26 @@ function Ne({ target: e, p: t, scope: n }) {
 		let t = M().getState().spawn ?? {
 			u: .5,
 			v: .5
-		}, n = me(e, t.u, t.v);
+		}, n = ge(e, t.u, t.v);
 		v(), n >= 0 && M().getState().select(n);
 	}, y = (t) => {
-		if (R(e, t), !m) return;
+		if (_e(e, t), !m) return;
 		let n = M().getState();
 		n.selected === t ? n.select(-1) : n.selected > t && n.select(n.selected - 1);
 	}, b = t.lights.length >= 4, x = _ >= 0 ? t.lights[_] : null;
 	return /* @__PURE__ */ k.createElement(u, {
 		title: "Lights",
-		titleTip: n ? Ee : void 0,
+		titleTip: n ? ke : void 0,
 		right: /* @__PURE__ */ k.createElement(i, null, `${t.lights.length}/4`)
 	}, /* @__PURE__ */ k.createElement(r, {
 		label: "Ambient",
-		value: U(t.ambient, o.ambient.step),
+		value: V(t.ambient, o.ambient.step),
 		min: o.ambient.min,
 		max: o.ambient.max,
 		step: o.ambient.step,
 		defaultValue: 100,
-		onChange: (t) => B(e, { ambient: t }),
-		onCommit: () => e.commit("ambient")
+		onChange: (t) => R(e, { ambient: t }),
+		onCommit: () => e.commit("ambient", String(V(t.ambient, o.ambient.step)))
 	}), /* @__PURE__ */ k.createElement(a, {
 		size: "sm",
 		full: !0,
@@ -699,51 +708,51 @@ function Ne({ target: e, p: t, scope: n }) {
 		key: t,
 		label: `Light ${t + 1}`,
 		leading: /* @__PURE__ */ k.createElement("span", {
-			className: H.swatch,
-			style: { background: ve(e) }
+			className: B.swatch,
+			style: { background: xe(e) }
 		}),
 		selected: t === _,
 		title: "Edit this light",
 		onClick: () => {
 			v(), M().getState().select(t);
 		},
-		"data-own-keys": L.join(" "),
+		"data-own-keys": I.join(" "),
 		onKeyDown: (e) => {
-			L.includes(e.key) && (e.preventDefault(), y(t));
+			I.includes(e.key) && (e.preventDefault(), y(t));
 		},
 		onRemove: () => y(t),
 		removeLabel: `Delete Light ${t + 1}`
-	}))) : null, x ? /* @__PURE__ */ k.createElement("div", { className: H.editor }, /* @__PURE__ */ k.createElement(d, { gap: 2 }, ke.map((t) => /* @__PURE__ */ k.createElement(k.Fragment, { key: t.key }, t.key === "hue" ? /* @__PURE__ */ k.createElement(s, {
+	}))) : null, x ? /* @__PURE__ */ k.createElement("div", { className: B.editor }, /* @__PURE__ */ k.createElement(d, { gap: 2 }, Me.map((t) => /* @__PURE__ */ k.createElement(k.Fragment, { key: t.key }, t.key === "hue" ? /* @__PURE__ */ k.createElement(s, {
 		label: "Colour",
 		title: "The light's colour. The eyedropper takes it from the photo as it is without Relight.",
 		hue: Math.round(x.hue),
 		saturation: Math.round(x.saturation),
 		toRgb: f,
 		fromRgb: p,
-		pick: Te,
-		onChange: (t) => z(e, _, {
+		pick: Oe,
+		onChange: (t) => L(e, _, {
 			hue: Math.round(t.hue),
 			saturation: Math.round(t.saturation ?? x.saturation)
 		}),
-		onCommit: () => e.commit("light colour")
+		onCommit: () => e.commit("light colour", `Light ${_ + 1} colour ${Math.round(x.hue)}° · ${Math.round(x.saturation)}%`)
 	}) : null, /* @__PURE__ */ k.createElement(r, {
 		label: t.label,
-		value: U(t.read(x), t.range.step),
+		value: V(t.read(x), t.range.step),
 		min: t.range.min,
 		max: t.range.max,
 		step: t.range.step,
 		defaultValue: t.defaultValue,
 		trackBackground: t.track?.(x),
-		onChange: (n) => z(e, _, { [t.key]: n }),
-		onCommit: () => e.commit(`light ${t.label.toLowerCase()}`)
+		onChange: (n) => L(e, _, { [t.key]: n }),
+		onCommit: () => e.commit(`light ${t.label.toLowerCase()}`, `Light ${_ + 1} ${t.label.toLowerCase()} ${V(t.read(x), t.range.step)}`)
 	}))))) : null);
 }
-function Pe() {
+function Le() {
 	P.write(i), P.commit("reset"), M().getState().select(-1);
 }
 //#endregion
 //#region src/glsl.ts
-function Fe(e) {
+function Re(e) {
 	let t = e.toPrecision(10);
 	if (/e/i.test(t)) {
 		let [e, n] = t.split(/e/i);
@@ -751,24 +760,24 @@ function Fe(e) {
 	}
 	return t.includes(".") ? t : `${t}.0`;
 }
-var W = Fe;
-function Ie(e) {
+var H = Re;
+function ze(e) {
 	return e === "linear" ? "vec3 rlInput(vec3 p) { return p; }" : "vec3 rlInput(vec3 p) {\n  vec3 a = abs(p);\n  return sign(p) * mix(a / 12.92, pow((a + 0.055) / 1.055, vec3(2.4)), step(0.04045, a));\n}";
 }
-var G = "precision highp int;", Le = "\nfloat rlLevelRaw(float beta, int k) { return exp2(beta * float(4 - k)); }\nfloat rlSigmaUnits(int k) { return sqrt((exp2(2.0 * float(k) + 2.0) - 1.0) / 3.0); }\nfloat rlLevelWeight(int k) {\n  float beta = (detail - 50.0) / 50.0;\n  float sum = 0.0;\n  for (int j = 0; j < 9; j++) {\n    sum += rlLevelRaw(beta, j);\n  }\n  return rlLevelRaw(beta, k) / sum;\n}\nfloat rlSlopeWeight(int k) { return rlLevelWeight(k) * rlSigmaUnits(k) / exp2(float(k)); }\nfloat rlHeightWeight(int k) {\n  float beta = (detail - 50.0) / 50.0;\n  float sum = 0.0;\n  for (int j = 0; j < 9; j++) {\n    sum += rlLevelRaw(beta, j) * rlSigmaUnits(j);\n  }\n  return rlLevelRaw(beta, k) * rlSigmaUnits(k) / sum;\n}";
-function Re(e) {
-	return `${G}
-${Ie(e)}
-float rlB3(int d) { int a = d < 0 ? -d : d; return a == 0 ? ${W(n[2])} : (a == 1 ? ${W(n[1])} : ${W(n[0])}); }
-float rlDB3(int d) { int a = d < 0 ? -d : d; float m = a == 0 ? 0.0 : (a == 1 ? ${W(r[3])} : ${W(r[4])}); return d < 0 ? -m : m; }
-float rlLogLum(vec3 p) { return log2(max(luma(rlInput(p)), 0.0) + ${W(.00390625)}); }
-${Le}
+var U = "precision highp int;", Be = "\nfloat rlLevelRaw(float beta, int k) { return exp2(beta * float(4 - k)); }\nfloat rlSigmaUnits(int k) { return sqrt((exp2(2.0 * float(k) + 2.0) - 1.0) / 3.0); }\nfloat rlLevelWeight(int k) {\n  float beta = (detail - 50.0) / 50.0;\n  float sum = 0.0;\n  for (int j = 0; j < 9; j++) {\n    sum += rlLevelRaw(beta, j);\n  }\n  return rlLevelRaw(beta, k) / sum;\n}\nfloat rlSlopeWeight(int k) { return rlLevelWeight(k) * rlSigmaUnits(k) / exp2(float(k)); }\nfloat rlHeightWeight(int k) {\n  float beta = (detail - 50.0) / 50.0;\n  float sum = 0.0;\n  for (int j = 0; j < 9; j++) {\n    sum += rlLevelRaw(beta, j) * rlSigmaUnits(j);\n  }\n  return rlLevelRaw(beta, k) * rlSigmaUnits(k) / sum;\n}";
+function Ve(e) {
+	return `${U}
+${ze(e)}
+float rlB3(int d) { int a = d < 0 ? -d : d; return a == 0 ? ${H(n[2])} : (a == 1 ? ${H(n[1])} : ${H(n[0])}); }
+float rlDB3(int d) { int a = d < 0 ? -d : d; float m = a == 0 ? 0.0 : (a == 1 ? ${H(r[3])} : ${H(r[4])}); return d < 0 ? -m : m; }
+float rlLogLum(vec3 p) { return log2(max(luma(rlInput(p)), 0.0) + ${H(.00390625)}); }
+${Be}
 `;
 }
-var ze = `
+var He = `
 {
   float longEdge = max(1.0 / uTexel.x, 1.0 / uTexel.y);
-  float s = longEdge / ${W(e)} * exp2(float(uPassIndex));
+  float s = longEdge / ${H(e)} * exp2(float(uPassIndex));
   bool first = uPassIndex == 0;
   float sum = 0.0;
   float sx = 0.0;
@@ -788,12 +797,12 @@ var ze = `
   float sw = rlSlopeWeight(uPassIndex);
   c = vec4(sum, acc + vec3(sw * sx, sw * sy, rlHeightWeight(uPassIndex) * sum));
 }
-`, Be = `
+`, Ue = `
 vec3 rlNormal(float gx, float gy) {
-  float d = (invert > 0.5 ? -1.0 : 1.0) * depth / ${W(25)};
+  float d = (invert > 0.5 ? -1.0 : 1.0) * depth / ${H(25)};
   return normalize(vec3(-d * gx, -d * gy, 1.0));
-}`, Ve = `${G}
-${Be}
+}`, We = `${U}
+${Ue}
 vec3 rlColour(vec4 tone) {
   float t = tone.y * 0.01;
   vec3 warmth = vec3(1.0 + 0.3 * t, 1.0, max(1.0 - 0.45 * t, 0.0));
@@ -811,100 +820,102 @@ float rlShade(vec4 place, vec2 xy, vec2 aspect, vec3 n) {
   float lambert = max(dot(n, v) * inversesqrt(d2), 0.0);
   return lambert * (r * r + e * e) / (r * r + d2);
 }
-`, He = "\n{\n  vec2 size = 1.0 / uTexel;\n  vec2 aspect = size / max(size.x, size.y);\n  vec3 n = rlNormal(c.g, c.b);\n  vec2 xy = vUv * aspect;\n  vec3 g = vec3(ambient * 0.01);\n  for (int i = 0; i < 4; i++) {\n    if (float(i) < lightCount && lightTone[i].x > 0.0) {\n      g += lightTone[i].x * 0.01 * rlShade(lightPlace[i], xy, aspect, n) * rlColour(lightTone[i]);\n    }\n  }\n  c = vec4(g, 1.0);\n}\n", Ue = `${G}
-${Be}
+`, Ge = "\n{\n  vec2 size = 1.0 / uTexel;\n  vec2 aspect = size / max(size.x, size.y);\n  vec3 n = rlNormal(c.g, c.b);\n  vec2 xy = vUv * aspect;\n  vec3 g = vec3(ambient * 0.01);\n  for (int i = 0; i < 4; i++) {\n    if (float(i) < lightCount && lightTone[i].x > 0.0) {\n      g += lightTone[i].x * 0.01 * rlShade(lightPlace[i], xy, aspect, n) * rlColour(lightTone[i]);\n    }\n  }\n  c = vec4(g, 1.0);\n}\n", Ke = `${U}
+${Ue}
 float rlGrey(float h) {
   float g = clamp((h + 8.0) / 9.0, 0.0, 1.0);
   return invert > 0.5 ? 1.0 - g : g;
 }
-`, We = "\n{\n  vec3 n = rlNormal(c.g, c.b);\n  vec3 shown = view < 1.5 ? vec3(0.5 + 0.5 * n.x, 0.5 - 0.5 * n.y, 0.5 + 0.5 * n.z) : vec3(rlGrey(c.a));\n  c = vec4(shown, 1.0);\n}\n", Ge = "\nif (on > 0.5) {\n  lin *= lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);\n}\n", Ke = "\nif (view > 0.5) {\n  c = stageResult;\n}\n", K = (e, t, n, r) => ({
+`, qe = "\n{\n  vec3 n = rlNormal(c.g, c.b);\n  vec3 shown = view < 1.5 ? vec3(0.5 + 0.5 * n.x, 0.5 - 0.5 * n.y, 0.5 + 0.5 * n.z) : vec3(rlGrey(c.a));\n  c = vec4(shown, 1.0);\n}\n", Je = "\nif (on > 0.5) {\n  lin *= lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);\n}\n", Ye = "\nif (view > 0.5) {\n  c = stageResult;\n}\n", W = (e, t, n, r, i = {}) => ({
 	key: e,
 	glslType: "float",
 	default: t,
 	...n ? { range: { ...n } } : {},
-	...r ? { label: r } : {}
-}), q = (e) => ({
+	...r ? { label: r } : {},
+	...i
+}), G = (e, t) => W(e, 0, t, void 0, { computed: !0 }), K = (e) => ({
 	key: e,
 	glslType: "vec4",
 	length: 4,
 	default: Array(16).fill(0)
-}), qe = {
+}), Xe = {
 	min: 0,
 	max: 9,
 	step: 1
-}, J = {
+}, q = {
 	min: 0,
 	max: 1,
 	step: 1
-}, Je = () => K("detail", i.detail, o.detail, "detail"), Y = () => K("depth", i.depth, o.depth, "depth"), X = () => K("invert", 0, J, "invert"), Ye = () => K("ambient", i.ambient, o.ambient, "ambient"), Xe = () => K("levels", 0, qe), Z = () => K("shade", 0, J);
-function Ze(e) {
+}, Ze = () => W("detail", i.detail, o.detail, "detail"), J = () => W("depth", i.depth, o.depth, "depth"), Y = () => W("invert", 0, q, "invert", { display: { options: ["Off", "On"] } }), Qe = () => W("ambient", i.ambient, o.ambient, "ambient"), $e = () => G("levels", Xe), X = () => G("shade", q);
+function Z(e) {
 	return {
-		glsl: ze,
-		helpers: Re(e),
+		glsl: He,
+		helpers: Ve(e),
 		channels: 4,
 		iterations: {
 			key: "levels",
 			max: 9
 		},
-		uniforms: [Je(), Xe()],
+		uniforms: [Ze(), $e()],
 		keep: !0
 	};
 }
-function Qe() {
+function et() {
 	return [
-		K("on", 0, J),
-		K("lit", 0, J),
-		Ye(),
-		Je(),
+		G("on", q),
+		G("lit", q),
+		Qe(),
+		Ze(),
+		J(),
 		Y(),
-		X(),
-		K("lightCount", 0, {
+		W("lightCount", 0, {
 			min: 0,
 			max: 4,
 			step: 1
 		}),
-		q("lightPlace"),
-		q("lightTone"),
-		Xe(),
-		Z()
+		K("lightPlace"),
+		K("lightTone"),
+		$e(),
+		X()
 	];
 }
-function $e() {
+function tt() {
 	return {
 		id: g,
 		name: "Relight",
 		phase: "scene-linear",
 		priority: 65,
-		glsl: Ge,
-		uniforms: Qe(),
-		passes: [Ze("linear"), {
-			glsl: He,
-			helpers: Ve,
+		glsl: Je,
+		uniforms: et(),
+		passes: [Z("linear"), {
+			glsl: Ge,
+			helpers: We,
 			channels: 4,
 			iterations: {
 				key: "shade",
 				max: 1
 			},
 			uniforms: [
+				J(),
 				Y(),
-				X(),
-				Ye(),
-				K("lightCount", 0, {
+				Qe(),
+				W("lightCount", 0, {
 					min: 0,
 					max: 4,
 					step: 1
 				}),
-				q("lightPlace"),
-				q("lightTone"),
-				Z()
+				K("lightPlace"),
+				K("lightTone"),
+				X()
 			]
 		}],
+		computeUniforms: ({ paramBag: e }) => ie(e),
 		presetScope: "global",
 		dormantWhen: { on: 0 },
 		mask: { maskable: !0 }
 	};
 }
-function et() {
+function nt() {
 	return {
 		id: _,
 		name: "Relight surface view",
@@ -914,43 +925,43 @@ function et() {
 			encoding: "perceptual",
 			primaries: "rec709"
 		},
-		glsl: Ke,
-		uniforms: [K("view", 0, {
+		glsl: Ye,
+		uniforms: [W("view", 0, {
 			min: 0,
 			max: 2,
 			step: 1
 		})],
-		passes: [Ze("perceptual"), {
-			glsl: We,
-			helpers: Ue,
+		passes: [Z("perceptual"), {
+			glsl: qe,
+			helpers: Ke,
 			channels: 4,
 			iterations: {
 				key: "shade",
 				max: 1
 			},
 			uniforms: [
-				K("view", 0, {
+				W("view", 0, {
 					min: 0,
 					max: 2,
 					step: 1
 				}),
+				J(),
 				Y(),
-				X(),
-				Z()
+				X()
 			]
 		}],
 		presetScope: "per-image",
 		dormantWhen: { view: 0 }
 	};
 }
-function tt() {
-	return [$e(), et()];
+function rt() {
+	return [tt(), nt()];
 }
 //#endregion
 //#region src/view.ts
-function nt() {
+function it() {
 	let e = "null", t = () => {
-		let t = ue(M().getState().view, E(A.stores.useDevelopStore.getState().paramBag)), n = JSON.stringify(t);
+		let t = de(M().getState().view, E(A.stores.useDevelopStore.getState().paramBag)), n = JSON.stringify(t);
 		n !== e && (e = n, A.develop.setViewValues(t));
 	}, n = M().subscribe(t), r = A.stores.useDevelopStore.subscribe((e, n) => {
 		e.paramBag !== n.paramBag && t();
@@ -962,51 +973,51 @@ function nt() {
 //#endregion
 //#region src/index.tsx
 var Q = null, $ = [];
-function rt(e) {
-	de(e), fe(), Q = e;
-	for (let t of tt()) e.registerProcessingStage(t);
+function at(e) {
+	fe(e), pe(), Q = e;
+	for (let t of rt()) e.registerProcessingStage(t);
 	e.registerStylesheet({
-		id: _e,
-		css: ye(e.ui.tokens)
+		id: be,
+		css: Se(e.ui.tokens)
 	}), e.registerPanel({
 		id: v,
 		title: "Relight",
-		component: Ae,
+		component: Ne,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
 			width: 268
 		},
 		modules: ["develop"],
-		onReset: Pe,
+		onReset: Le,
 		mask: {
-			component: Ae,
-			owns: ie()
+			component: Ne,
+			owns: ae()
 		}
 	}), e.registerSlot({
 		id: ee,
 		slot: "develop-canvas-overlay",
-		component: xe
+		component: we
 	}), $ = [e.stores.useDevelopStore.subscribe((e, t) => {
 		if (e.paramBag === t.paramBag) return;
-		let n = se(e.paramBag);
+		let n = ce(e.paramBag);
 		n && e.setDynParams(n);
-	}), nt()];
+	}), it()];
 }
-function it() {
+function ot() {
 	let e = Q;
 	if (e) {
 		Q = null;
 		try {
 			for (let e of $) e();
 			$ = [];
-			for (let t of tt()) e.unregisterProcessingStage(t.id);
+			for (let t of rt()) e.unregisterProcessingStage(t.id);
 		} catch (e) {
 			console.warn("[relight] deactivate failed:", e);
 		}
 	}
 }
 //#endregion
-export { h as EXT_ID, v as PANEL_ID, rt as activate, it as deactivate };
+export { h as EXT_ID, v as PANEL_ID, at as activate, ot as deactivate };
 
 //# sourceMappingURL=index.js.map

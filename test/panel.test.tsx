@@ -152,6 +152,7 @@ describe("RelightPanel", () => {
     fireEvent.click(view.getByText("+ Add Light"));
     expect(params().lights).toEqual([light({ u: 0.2, v: 0.25 })]);
     expect(rig.commits).toEqual(["Relight add light"]);
+    expect(rig.details).toEqual(["Light 1"]);
     expect(store().getState().selected).toBe(0);
     expect(slider("Intensity")).toMatchObject({ value: 80, max: 200 });
     expect(slider("Hue")).toMatchObject({ value: NEW_LIGHT.hue, min: 0, max: 360, defaultValue: NEW_LIGHT.hue });
@@ -160,10 +161,12 @@ describe("RelightPanel", () => {
     expect(params().lights[0].hue).toBe(200);
     act(() => slider("Hue").onCommit?.());
     expect(rig.commits.at(-1)).toBe("Relight light hue");
+    expect(rig.details.at(-1)).toBe("Light 1 hue 200");
     act(() => slider("Saturation").onChange(60));
     act(() => slider("Saturation").onCommit?.());
     expect(params().lights[0]).toMatchObject({ hue: 200, saturation: 60 });
     expect(rig.commits.at(-1)).toBe("Relight light saturation");
+    expect(rig.details.at(-1)).toBe("Light 1 saturation 60");
     const { gradients } = rig.api.ui;
     expect(slider("Hue").trackBackground).toBe(gradients.hue({ toRgb: lightDisplayRgb }));
     expect(slider("Saturation").trackBackground).toBe(gradients.saturation(200, { toRgb: lightDisplayRgb }));
@@ -191,6 +194,7 @@ describe("RelightPanel", () => {
     expect(rig.commits).toHaveLength(before);
     act(() => field().onCommit?.());
     expect(rig.commits.slice(before)).toEqual(["Relight light colour"]);
+    expect(rig.details.at(-1)).toBe("Light 1 colour 130° · 45%");
   });
 
   it("shows the light's displayed colour in the field and reads a colour back as hue and saturation", () => {

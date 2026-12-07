@@ -25,6 +25,25 @@ describe("light stage", () => {
     for (const [k, v] of Object.entries(resetPatch())) expect(declared.get(k)).toEqual(v);
   });
 
+  it("flags the switches and draw counts the stage works out as computed, in the stage and its passes", () => {
+    const computed = (us: readonly { key: string; computed?: boolean }[] | undefined) => (us ?? []).filter((u) => u.computed === true).map((u) => u.key).sort();
+    expect(computed(stage.uniforms)).toEqual(["levels", "lit", "on", "shade"]);
+    const [surface, shade] = stage.passes ?? [];
+    expect(computed(surface.uniforms)).toEqual(["levels"]);
+    expect(computed(shade.uniforms)).toEqual(["shade"]);
+  });
+
+  it("works the computed values out for a photo rendered from its stored edit", async () => {
+    const bag = deriveAll({ ...DEFAULT_PARAMS, lights: [{ u: 0.5, v: 0.5, ...NEW_LIGHT }] });
+    const stored = { ...bag, [`${STAGE_ID}.on`]: 0, [`${STAGE_ID}.lit`]: 0, [`${STAGE_ID}.levels`]: 0, [`${STAGE_ID}.shade`]: 0 };
+    const input = { photo: {} as never, paramBag: stored, sourceSize: { width: 1, height: 1 }, readSourceSample: async () => null };
+    expect(await stage.computeUniforms?.(input)).toEqual({ on: 1, lit: 1, levels: LEVELS, shade: 1 });
+  });
+
+  it("names Invert's two states as its toggle does", () => {
+    expect(stage.uniforms.find((u) => u.key === "invert")?.display).toEqual({ options: ["Off", "On"] });
+  });
+
   it("gates the inline on `on`, so a stage left in the program changes nothing", () => {
     expect(stage.glsl.trim().startsWith("if (on > 0.5) {")).toBe(true);
     expect(stage.glsl).not.toMatch(/clamp|min\(/);
