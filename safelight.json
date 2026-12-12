@@ -1,7 +1,7 @@
 {
   "id": "relight",
   "name": "Relight",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "Place lights on the photo that dodge and burn it along its own surface. A height and normal map are read from the photo on your graphics card, so light falls across the subject instead of as a flat gradient. Ambient deepens the shadows; each light has height, intensity, falloff and colour.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
@@ -9,5 +9,8 @@
   "categories": ["Tone"],
   "keywords": ["relight", "lighting", "dodge", "burn", "normal map", "height map", "depth", "light", "shadows", "scene-referred"],
   "repository": "anthonyreimche/Relight",
-  "minAppVersion": "3.2.10"
+  "minAppVersion": "3.2.11",
+  "languages": {
+    "available": ["fr", "de", "zh-Hans", "zh-Hant"]
+  }
 }

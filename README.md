@@ -37,6 +37,10 @@ Add **Relight** to a mask in the Masking panel to light only part of the photo. 
 - While the photo has lights of its own, a mask on the photo's surface adds only its own shading, and a mask set like the photo adds nothing. While the photo itself has no light, each lit mask reads the surface for itself, at the cost of a surface per mask, and so does a mask on another surface. Masks need Safelight 3.2.4.
 - At Ambient 100 % with no light, Relight costs nothing: the renderer leaves it out.
 
+## Languages
+
+From 1.3.0, on Safelight 3.2.11 or newer, the panel and the lights on the photo follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit.
+
 ## Licence
 
 GPL-3.0-or-later. See `LICENSE`.

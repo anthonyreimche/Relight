@@ -96,9 +96,23 @@ export interface Rig {
   takeCanvas(): void;
   /** Draws the held canvas tool's overlay, as core's view does over the slot layer. */
   CanvasToolHost(): React.ReactElement | null;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
 
-export function fakeApi(initial: Record<string, unknown> = {}): Rig {
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
+
+export function fakeApi(
+  initial: Record<string, unknown> = {},
+  { language = "en", messages = {} as Record<string, string> } = {},
+): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const panels: PanelContribution[] = [];
   const stages: ProcessingStageContribution[] = [];
   const slots: SlotContribution[] = [];
@@ -300,6 +314,13 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     unregisterProcessingStage: (id: string) => void unregistered.push(id),
     registerSlot: (c: SlotContribution) => void slots.push(c),
     registerStylesheet: (c: StylesheetContribution) => void stylesheets.push(c),
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     components: { Slider },
     cursors: { resolve: (token: string) => token },
     develop: {
@@ -371,6 +392,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     takeCanvas: () => canvas.setState({ held: "other" }),
     CanvasToolHost,
     setImageRect: (rect, aspect = 1.5) => layout.setState((s) => ({ rect, aspect, nonce: s.nonce + 1 })),
+    asked,
     sliders: (root) =>
       [...root.querySelectorAll("[data-slider]")].map((el) => {
         const props = sliderProps.get(Number(el.getAttribute("data-slider")));

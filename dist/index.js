@@ -119,7 +119,7 @@ function m(e) {
 }
 //#endregion
 //#region src/params.ts
-var h = "relight", g = `${h}.light`, _ = `${h}.view`, v = `${h}.panel`, ee = `${h}.overlay`, y = [
+var h = "relight", g = `${h}.light`, _ = `${h}.view`, v = `${h}.panel`, y = `${h}.overlay`, ee = [
 	"on",
 	"lit",
 	"ambient",
@@ -211,7 +211,7 @@ function ie(e) {
 	};
 }
 function ae() {
-	return [...y, ...b].map(x);
+	return [...ee, ...b].map(x);
 }
 var oe = [
 	"on",
@@ -453,21 +453,21 @@ function we() {
 	}, [a, o]), a ? null : /* @__PURE__ */ k.createElement(Te, null);
 }
 function Te() {
-	let e = ve(A.develop.useDevelopOverlay());
+	let e = A.develop.useDevelopOverlay(), t = A.i18n.useT(), n = ve(e);
 	A.stores.useDevelopStore((e) => e.paramBag), A.stores.useDevelopStore((e) => e.params.masks), M()((e) => e.scope);
-	let t = A.stores.useDevelopStore((e) => e.photoId), n = M()((e) => e.placing && e.panels > 0), r = M()((e) => e.selected), i = k.useRef(null), a = k.useRef(null);
+	let r = A.stores.useDevelopStore((e) => e.photoId), i = M()((e) => e.placing && e.panels > 0), a = M()((e) => e.selected), o = k.useRef(null), s = k.useRef(null);
 	k.useEffect(() => {
-		a.current = null;
-	}, [t]);
-	let o = he(), s = o.read().lights;
-	if (!e || !n || !t || s.length === 0) return null;
-	let c = e, l = (e) => i.current ? A.develop.framePoint(i.current, e.clientX, e.clientY) : null, d = (e) => (t) => {
+		s.current = null;
+	}, [r]);
+	let c = he(), l = c.read().lights;
+	if (!n || !i || !r || l.length === 0) return null;
+	let d = n, f = (e) => o.current ? A.develop.framePoint(o.current, e.clientX, e.clientY) : null, p = (e) => (t) => {
 		if (t.button !== 0) return;
-		let n = l(t);
+		let n = f(t);
 		if (!n) return;
 		t.preventDefault(), t.stopPropagation(), t.currentTarget.setPointerCapture(t.pointerId), t.currentTarget.focus(), M().getState().select(e);
-		let r = c.toScreen(s[e].u, s[e].v);
-		a.current = {
+		let r = d.toScreen(l[e].u, l[e].v);
+		s.current = {
 			index: e,
 			pointerId: t.pointerId,
 			grab: {
@@ -476,24 +476,24 @@ function Te() {
 			},
 			moved: !1
 		};
-	}, f = (e) => {
-		let t = a.current;
+	}, m = (e) => {
+		let t = s.current;
 		if (!t || t.pointerId !== e.pointerId) return;
-		let n = l(e);
+		let n = f(e);
 		if (!n) return;
-		let r = c.toImage(n.x - t.grab.x, n.y - t.grab.y);
-		t.moved = !0, L(o, t.index, {
+		let r = d.toImage(n.x - t.grab.x, n.y - t.grab.y);
+		t.moved = !0, L(c, t.index, {
 			u: r.x,
 			v: r.y
 		});
-	}, p = (e) => {
-		let t = a.current;
-		t && t.pointerId === e.pointerId && (a.current = null, e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), t.moved && o.commit("move light", `Light ${t.index + 1}`));
-	}, m = (e) => (t) => {
-		I.includes(t.key) && (t.preventDefault(), t.stopPropagation(), _e(o, e), M().getState().select(-1));
-	}, h = r >= 0 && r < s.length ? s[r] : null, { HandleDot: g, HandleRing: _ } = A.develop;
+	}, h = (e) => {
+		let t = s.current;
+		t && t.pointerId === e.pointerId && (s.current = null, e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), t.moved && c.commit("move light", `Light ${t.index + 1}`));
+	}, g = (e) => (t) => {
+		I.includes(t.key) && (t.preventDefault(), t.stopPropagation(), _e(c, e), M().getState().select(-1));
+	}, _ = a >= 0 && a < l.length ? l[a] : null, { HandleDot: v, HandleRing: y } = A.develop;
 	return /* @__PURE__ */ k.createElement("div", {
-		ref: i,
+		ref: o,
 		style: {
 			position: "absolute",
 			inset: 0,
@@ -508,32 +508,32 @@ function Te() {
 			inset: 0,
 			overflow: "visible"
 		}
-	}, h ? /* @__PURE__ */ k.createElement(_, {
+	}, _ ? /* @__PURE__ */ k.createElement(y, {
 		"data-relight-ring": "",
-		at: c.toScreen(h.u, h.v),
-		radius: c.radiusToScreen(ye(u(h.falloff), c.imageAspect)),
+		at: d.toScreen(_.u, _.v),
+		radius: d.radiusToScreen(ye(u(_.falloff), d.imageAspect)),
 		dashed: !0
-	}) : null, s.map((e, t) => {
-		let n = /* @__PURE__ */ k.createElement(g, {
-			key: t,
-			"data-relight-light": t,
+	}) : null, l.map((e, n) => {
+		let r = /* @__PURE__ */ k.createElement(v, {
+			key: n,
+			"data-relight-light": n,
 			"data-own-keys": I.join(" "),
-			at: c.toScreen(e.u, e.v),
+			at: d.toScreen(e.u, e.v),
 			swatch: xe(e),
-			selected: t === r,
-			label: `Light ${t + 1}`,
-			title: `Light ${t + 1}: drag to move, Delete to remove`,
-			onPointerDown: d(t),
-			onPointerMove: f,
-			onPointerUp: p,
-			onPointerCancel: p,
-			onKeyDown: m(t)
+			selected: n === a,
+			label: t("Light {n}", { n: n + 1 }),
+			title: t("Light {n}: drag to move, Delete to remove", { n: n + 1 }),
+			onPointerDown: p(n),
+			onPointerMove: m,
+			onPointerUp: h,
+			onPointerCancel: h,
+			onKeyDown: g(n)
 		});
-		return e.intensity > 0 ? n : /* @__PURE__ */ k.createElement("g", {
-			key: t,
+		return e.intensity > 0 ? r : /* @__PURE__ */ k.createElement("g", {
+			key: n,
 			"data-relight-dim": "",
 			opacity: .5
-		}, n);
+		}, r);
 	})));
 }
 //#endregion
@@ -612,39 +612,43 @@ function Ne() {
 	return e.maskId === null ? /* @__PURE__ */ k.createElement(Pe, null) : /* @__PURE__ */ k.createElement(Fe, { scope: e });
 }
 function Pe() {
-	let { Slider: e } = A.components, { SegmentedControl: t, Section: n, Stack: r, Toggle: i } = A.ui, a = A.stores.useDevelopStore((e) => e.paramBag), o = M()((e) => e.view), s = E(a);
+	let { Slider: e } = A.components, { SegmentedControl: t, Section: n, Stack: r, Toggle: i } = A.ui, a = A.stores.useDevelopStore((e) => e.paramBag), o = M()((e) => e.view), s = A.i18n.useT(), c = E(a);
 	return /* @__PURE__ */ k.createElement("div", {
 		className: B.panel,
 		style: { padding: 12 }
 	}, /* @__PURE__ */ k.createElement(n, {
-		title: "Surface",
-		titleTip: Ee
+		title: s("Surface"),
+		titleTip: s(Ee)
 	}, /* @__PURE__ */ k.createElement(t, {
 		size: "sm",
 		value: String(o),
-		options: De,
+		options: De.map((e) => ({
+			...e,
+			label: s(e.label),
+			title: s(e.title)
+		})),
 		onChange: (e) => M().getState().setView(Ae(e))
 	}), /* @__PURE__ */ k.createElement(r, { gap: 2 }, je.map((t) => /* @__PURE__ */ k.createElement(e, {
 		key: t.key,
-		label: t.label,
-		title: t.tip,
-		value: V(t.read(s), t.range.step),
+		label: s(t.label),
+		title: s(t.tip),
+		value: V(t.read(c), t.range.step),
 		min: t.range.min,
 		max: t.range.max,
 		step: t.range.step,
 		defaultValue: t.defaultValue,
 		onChange: (e) => R(P, { [t.key]: e }),
-		onCommit: () => P.commit(t.label.toLowerCase(), String(V(t.read(s), t.range.step)))
+		onCommit: () => P.commit(t.label.toLowerCase(), String(V(t.read(c), t.range.step)))
 	})), /* @__PURE__ */ k.createElement(i, {
-		label: "Invert",
-		title: "Darker is nearer: for photos where the subject is darker than what's behind it",
-		checked: s.invert,
+		label: s("Invert"),
+		title: s("Darker is nearer: for photos where the subject is darker than what's behind it"),
+		checked: c.invert,
 		onChange: (e) => {
 			R(P, { invert: e }), P.commit("invert");
 		}
 	}))), /* @__PURE__ */ k.createElement(Ie, {
 		target: P,
-		p: s,
+		p: c,
 		scope: null
 	}));
 }
@@ -661,7 +665,7 @@ function Fe({ scope: e }) {
 	}));
 }
 function Ie({ target: e, p: t, scope: n }) {
-	let { Slider: r } = A.components, { Badge: i, Button: a, ColourField: s, List: c, ListRow: l, Section: u, Stack: d } = A.ui, m = M()((e) => (e.scope?.maskId ?? null) === (n?.maskId ?? null)), h = M()((e) => e.selected), g = M()((e) => e.placing) && m, _ = m && h >= 0 && h < t.lights.length ? h : -1, v = () => {
+	let { Slider: r } = A.components, { Badge: i, Button: a, ColourField: s, List: c, ListRow: l, Section: u, Stack: d } = A.ui, m = M()((e) => (e.scope?.maskId ?? null) === (n?.maskId ?? null)), h = M()((e) => e.selected), g = M()((e) => e.placing) && m, _ = A.i18n.useT(), v = m && h >= 0 && h < t.lights.length ? h : -1, y = () => {
 		m || M().getState().editScope(n);
 	};
 	k.useEffect(() => (M().getState().panelShown(!0), () => M().getState().panelShown(!1)), []);
@@ -670,18 +674,18 @@ function Ie({ target: e, p: t, scope: n }) {
 			u: .5,
 			v: .5
 		}, n = ge(e, t.u, t.v);
-		v(), n >= 0 && M().getState().select(n);
-	}, y = (t) => {
+		y(), n >= 0 && M().getState().select(n);
+	}, b = (t) => {
 		if (_e(e, t), !m) return;
 		let n = M().getState();
 		n.selected === t ? n.select(-1) : n.selected > t && n.select(n.selected - 1);
-	}, b = t.lights.length >= 4, x = _ >= 0 ? t.lights[_] : null;
+	}, x = t.lights.length >= 4, S = v >= 0 ? t.lights[v] : null;
 	return /* @__PURE__ */ k.createElement(u, {
-		title: "Lights",
-		titleTip: n ? ke : void 0,
+		title: _("Lights"),
+		titleTip: n ? _(ke) : void 0,
 		right: /* @__PURE__ */ k.createElement(i, null, `${t.lights.length}/4`)
 	}, /* @__PURE__ */ k.createElement(r, {
-		label: "Ambient",
+		label: _("Ambient"),
 		value: V(t.ambient, o.ambient.step),
 		min: o.ambient.min,
 		max: o.ambient.max,
@@ -692,59 +696,59 @@ function Ie({ target: e, p: t, scope: n }) {
 	}), /* @__PURE__ */ k.createElement(a, {
 		size: "sm",
 		full: !0,
-		disabled: b,
-		title: b ? "Light limit reached (4)" : "Add a light, then drag it on the photo. Lower Ambient to deepen the shadows the lights bring back.",
+		disabled: x,
+		title: x ? _("Light limit reached ({max})", { max: 4 }) : _("Add a light, then drag it on the photo. Lower Ambient to deepen the shadows the lights bring back."),
 		onClick: ee
-	}, "+ Add Light"), t.lights.length > 0 ? /* @__PURE__ */ k.createElement(a, {
+	}, _("+ Add Light")), t.lights.length > 0 ? /* @__PURE__ */ k.createElement(a, {
 		size: "sm",
 		full: !0,
 		active: g,
-		title: g ? "Take the lights off the photo (Esc)" : "Show the lights on the photo, to choose and move them",
+		title: _(g ? "Take the lights off the photo (Esc)" : "Show the lights on the photo, to choose and move them"),
 		onClick: () => {
 			if (g) return M().getState().place(!1);
-			v(), M().getState().place(!0);
+			y(), M().getState().place(!0);
 		}
-	}, g ? "Done" : "Edit Lights") : null, t.lights.length > 0 ? /* @__PURE__ */ k.createElement(c, { ariaLabel: "Lights" }, t.lights.map((e, t) => /* @__PURE__ */ k.createElement(l, {
+	}, _(g ? "Done" : "Edit Lights")) : null, t.lights.length > 0 ? /* @__PURE__ */ k.createElement(c, { ariaLabel: _("Lights") }, t.lights.map((e, t) => /* @__PURE__ */ k.createElement(l, {
 		key: t,
-		label: `Light ${t + 1}`,
+		label: _("Light {n}", { n: t + 1 }),
 		leading: /* @__PURE__ */ k.createElement("span", {
 			className: B.swatch,
 			style: { background: xe(e) }
 		}),
-		selected: t === _,
-		title: "Edit this light",
+		selected: t === v,
+		title: _("Edit this light"),
 		onClick: () => {
-			v(), M().getState().select(t);
+			y(), M().getState().select(t);
 		},
 		"data-own-keys": I.join(" "),
 		onKeyDown: (e) => {
-			I.includes(e.key) && (e.preventDefault(), y(t));
+			I.includes(e.key) && (e.preventDefault(), b(t));
 		},
-		onRemove: () => y(t),
-		removeLabel: `Delete Light ${t + 1}`
-	}))) : null, x ? /* @__PURE__ */ k.createElement("div", { className: B.editor }, /* @__PURE__ */ k.createElement(d, { gap: 2 }, Me.map((t) => /* @__PURE__ */ k.createElement(k.Fragment, { key: t.key }, t.key === "hue" ? /* @__PURE__ */ k.createElement(s, {
-		label: "Colour",
-		title: "The light's colour. The eyedropper takes it from the photo as it is without Relight.",
-		hue: Math.round(x.hue),
-		saturation: Math.round(x.saturation),
+		onRemove: () => b(t),
+		removeLabel: _("Delete Light {n}", { n: t + 1 })
+	}))) : null, S ? /* @__PURE__ */ k.createElement("div", { className: B.editor }, /* @__PURE__ */ k.createElement(d, { gap: 2 }, Me.map((t) => /* @__PURE__ */ k.createElement(k.Fragment, { key: t.key }, t.key === "hue" ? /* @__PURE__ */ k.createElement(s, {
+		label: _("Colour"),
+		title: _("The light's colour. The eyedropper takes it from the photo as it is without Relight."),
+		hue: Math.round(S.hue),
+		saturation: Math.round(S.saturation),
 		toRgb: f,
 		fromRgb: p,
 		pick: Oe,
-		onChange: (t) => L(e, _, {
+		onChange: (t) => L(e, v, {
 			hue: Math.round(t.hue),
-			saturation: Math.round(t.saturation ?? x.saturation)
+			saturation: Math.round(t.saturation ?? S.saturation)
 		}),
-		onCommit: () => e.commit("light colour", `Light ${_ + 1} colour ${Math.round(x.hue)}° · ${Math.round(x.saturation)}%`)
+		onCommit: () => e.commit("light colour", `Light ${v + 1} colour ${Math.round(S.hue)}° · ${Math.round(S.saturation)}%`)
 	}) : null, /* @__PURE__ */ k.createElement(r, {
-		label: t.label,
-		value: V(t.read(x), t.range.step),
+		label: _(t.label),
+		value: V(t.read(S), t.range.step),
 		min: t.range.min,
 		max: t.range.max,
 		step: t.range.step,
 		defaultValue: t.defaultValue,
-		trackBackground: t.track?.(x),
-		onChange: (n) => L(e, _, { [t.key]: n }),
-		onCommit: () => e.commit(`light ${t.label.toLowerCase()}`, `Light ${_ + 1} ${t.label.toLowerCase()} ${V(t.read(x), t.range.step)}`)
+		trackBackground: t.track?.(S),
+		onChange: (n) => L(e, v, { [t.key]: n }),
+		onCommit: () => e.commit(`light ${t.label.toLowerCase()}`, `Light ${v + 1} ${t.label.toLowerCase()} ${V(t.read(S), t.range.step)}`)
 	}))))) : null);
 }
 function Le() {
@@ -995,7 +999,7 @@ function at(e) {
 			owns: ae()
 		}
 	}), e.registerSlot({
-		id: ee,
+		id: y,
 		slot: "develop-canvas-overlay",
 		component: we
 	}), $ = [e.stores.useDevelopStore.subscribe((e, t) => {

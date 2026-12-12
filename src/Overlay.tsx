@@ -85,6 +85,7 @@ export function RelightOverlay() {
 
 function LightHandles() {
   const overlay = api.develop.useDevelopOverlay();
+  const t = api.i18n.useT();
   const mapping = readMapping(overlay);
   // Read for the redraw: the lights come from the scope being edited.
   api.stores.useDevelopStore((s) => s.paramBag);
@@ -169,8 +170,8 @@ function LightHandles() {
               at={m.toScreen(l.u, l.v)}
               swatch={lightCss(l)}
               selected={i === selected}
-              label={`Light ${i + 1}`}
-              title={`Light ${i + 1}: drag to move, Delete to remove`}
+              label={t("Light {n}", { n: i + 1 })}
+              title={t("Light {n}: drag to move, Delete to remove", { n: i + 1 })}
               onPointerDown={onDown(i)}
               onPointerMove={onMove}
               onPointerUp={onUp}

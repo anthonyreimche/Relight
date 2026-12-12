@@ -88,23 +88,24 @@ function PhotoPanel() {
   const { SegmentedControl, Section, Stack, Toggle } = api.ui;
   const bag = api.stores.useDevelopStore((s) => s.paramBag);
   const view = store()((s) => s.view);
+  const t = api.i18n.useT();
   const p = readParams(bag);
 
   return (
     <div className={cls.panel} style={{ padding: 12 }}>
-      <Section title="Surface" titleTip={SURFACE_TIP}>
+      <Section title={t("Surface")} titleTip={t(SURFACE_TIP)}>
         <SegmentedControl
           size="sm"
           value={String(view)}
-          options={VIEW_OPTIONS}
+          options={VIEW_OPTIONS.map((o) => ({ ...o, label: t(o.label), title: t(o.title) }))}
           onChange={(v) => store().getState().setView(toView(v))}
         />
         <Stack gap={2}>
           {SURFACE.map((s) => (
             <Slider
               key={s.key}
-              label={s.label}
-              title={s.tip}
+              label={t(s.label)}
+              title={t(s.tip)}
               value={snap(s.read(p), s.range.step)}
               min={s.range.min}
               max={s.range.max}
@@ -115,8 +116,8 @@ function PhotoPanel() {
             />
           ))}
           <Toggle
-            label="Invert"
-            title="Darker is nearer: for photos where the subject is darker than what's behind it"
+            label={t("Invert")}
+            title={t("Darker is nearer: for photos where the subject is darker than what's behind it")}
             checked={p.invert}
             onChange={(invert) => {
               setParams(photoTarget, { invert });
@@ -161,6 +162,7 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
   const ours = store()((s) => (s.scope?.maskId ?? null) === (scope?.maskId ?? null));
   const selected = store()((s) => s.selected);
   const placing = store()((s) => s.placing) && ours;
+  const t = api.i18n.useT();
   const chosen = ours && selected >= 0 && selected < p.lights.length ? selected : -1;
   const take = () => {
     if (!ours) store().getState().editScope(scope);
@@ -193,12 +195,12 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
 
   return (
     <Section
-      title="Lights"
-      titleTip={scope ? MASK_LIGHTS_TIP : undefined}
+      title={t("Lights")}
+      titleTip={scope ? t(MASK_LIGHTS_TIP) : undefined}
       right={<Badge>{`${p.lights.length}/${MAX_LIGHTS}`}</Badge>}
     >
       <Slider
-        label="Ambient"
+        label={t("Ambient")}
         value={snap(p.ambient, RANGE.ambient.step)}
         min={RANGE.ambient.min}
         max={RANGE.ambient.max}
@@ -213,37 +215,37 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
         disabled={atCap}
         title={
           atCap
-            ? `Light limit reached (${MAX_LIGHTS})`
-            : "Add a light, then drag it on the photo. Lower Ambient to deepen the shadows the lights bring back."
+            ? t("Light limit reached ({max})", { max: MAX_LIGHTS })
+            : t("Add a light, then drag it on the photo. Lower Ambient to deepen the shadows the lights bring back.")
         }
         onClick={add}
       >
-        + Add Light
+        {t("+ Add Light")}
       </Button>
       {p.lights.length > 0 ? (
         <Button
           size="sm"
           full
           active={placing}
-          title={placing ? "Take the lights off the photo (Esc)" : "Show the lights on the photo, to choose and move them"}
+          title={placing ? t("Take the lights off the photo (Esc)") : t("Show the lights on the photo, to choose and move them")}
           onClick={() => {
             if (placing) return store().getState().place(false);
             take();
             store().getState().place(true);
           }}
         >
-          {placing ? "Done" : "Edit Lights"}
+          {placing ? t("Done") : t("Edit Lights")}
         </Button>
       ) : null}
       {p.lights.length > 0 ? (
-        <List ariaLabel="Lights">
+        <List ariaLabel={t("Lights")}>
           {p.lights.map((l, i) => (
             <ListRow
               key={i}
-              label={`Light ${i + 1}`}
+              label={t("Light {n}", { n: i + 1 })}
               leading={<span className={cls.swatch} style={{ background: lightCss(l) }} />}
               selected={i === chosen}
-              title="Edit this light"
+              title={t("Edit this light")}
               onClick={() => {
                 take();
                 store().getState().select(i);
@@ -255,7 +257,7 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
                 remove(i);
               }}
               onRemove={() => remove(i)}
-              removeLabel={`Delete Light ${i + 1}`}
+              removeLabel={t("Delete Light {n}", { n: i + 1 })}
             />
           ))}
         </List>
@@ -267,8 +269,8 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
               <React.Fragment key={s.key}>
                 {s.key === "hue" ? (
                   <ColourField
-                    label="Colour"
-                    title="The light's colour. The eyedropper takes it from the photo as it is without Relight."
+                    label={t("Colour")}
+                    title={t("The light's colour. The eyedropper takes it from the photo as it is without Relight.")}
                     hue={Math.round(editing.hue)}
                     saturation={Math.round(editing.saturation)}
                     toRgb={lightDisplayRgb}
@@ -281,7 +283,7 @@ function Lights({ target, p, scope }: { target: Target; p: Params; scope: ParamS
                   />
                 ) : null}
                 <Slider
-                  label={s.label}
+                  label={t(s.label)}
                   value={snap(s.read(editing), s.range.step)}
                   min={s.range.min}
                   max={s.range.max}
