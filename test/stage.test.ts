@@ -11,7 +11,7 @@ import { fetchBudget, inlineFetches } from "./support/fetch-budget";
 const MAX_FETCHES_PER_DRAW = 26;
 
 describe("light stage", () => {
-  const stage = lightStage();
+  const stage = lightStage(true);
 
   it("is a scene-linear stage that reads the source and sleeps while it does nothing", () => {
     expect(stage).toMatchObject({ id: STAGE_ID, phase: "scene-linear", dormantWhen: { on: 0 } });
@@ -45,8 +45,18 @@ describe("light stage", () => {
   });
 
   it("gates the inline on `on`, so a stage left in the program changes nothing", () => {
-    expect(stage.glsl.trim().startsWith("if (on > 0.5) {")).toBe(true);
-    expect(stage.glsl).not.toMatch(/clamp|min\(/);
+    expect(stage.glsl.trim()).toMatch(/^if \(on > 0\.5 /);
+    expect(lightStage(false).glsl.trim().startsWith("if (on > 0.5) {")).toBe(true);
+    // The one clamp is of a place, never of the photo's colour.
+    expect(stage.glsl.replace("clamp(slPlaceUv, ", "")).not.toMatch(/clamp|min\(/);
+    expect(lightStage(false).glsl).not.toMatch(/clamp|min\(/);
+  });
+
+  it("names where a pixel lies only for a Safelight that tells it", () => {
+    expect(stage.glsl).toContain("slPlaceUv");
+    expect(stage.edgeResult).toEqual({ as: "factor" });
+    const { glsl, helpers = "" } = lightStage(false);
+    expect(glsl + helpers).not.toContain("slPlaceUv");
   });
 
   it("counts its draws from the bag: none at rest, the surface's levels and one shading draw when lit", () => {
@@ -99,9 +109,9 @@ describe("view stage", () => {
 
   it("builds the same surface from its perceptual input", () => {
     const [surface] = stage.passes ?? [];
-    expect(surface.glsl).toBe(lightStage().passes?.[0].glsl);
+    expect(surface.glsl).toBe(lightStage(true).passes?.[0].glsl);
     expect(surface.helpers).toContain("pow((a + 0.055) / 1.055");
-    expect(lightStage().passes?.[0].helpers).toContain("vec3 rlInput(vec3 p) { return p; }");
+    expect(lightStage(true).passes?.[0].helpers).toContain("vec3 rlInput(vec3 p) { return p; }");
   });
 
   it("stays within the per-draw fetch budget", () => {
@@ -114,7 +124,7 @@ describe("pass precision", () => {
   // of a mediump int is mediump too. Mesa radeonsi runs mediump as 16-bit
   // floats, where rlSigmaUnits' exp2(2k + 2) overflows from level 7 on (#268).
   it("makes every pass's ints, and the floats made from them, 32-bit", () => {
-    for (const stage of allStages()) {
+    for (const stage of allStages(true)) {
       for (const p of stage.passes ?? []) expect((p.helpers ?? "").trimStart()).toMatch(/^precision highp int;/);
     }
   });
@@ -122,6 +132,6 @@ describe("pass precision", () => {
 
 describe("allStages", () => {
   it("is the light stage and the view stage", () => {
-    expect(allStages().map((s) => s.id)).toEqual([STAGE_ID, VIEW_STAGE_ID]);
+    expect(allStages(true).map((s) => s.id)).toEqual([STAGE_ID, VIEW_STAGE_ID]);
   });
 });

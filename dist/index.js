@@ -805,32 +805,26 @@ var He = `
 vec3 rlNormal(float gx, float gy) {
   float d = (invert > 0.5 ? -1.0 : 1.0) * depth / ${H(25)};
   return normalize(vec3(-d * gx, -d * gy, 1.0));
-}`, We = `${U}
-${Ue}
-vec3 rlColour(vec4 tone) {
-  float t = tone.y * 0.01;
-  vec3 warmth = vec3(1.0 + 0.3 * t, 1.0, max(1.0 - 0.45 * t, 0.0));
-  vec3 hue = clamp(abs(mod(tone.z / 60.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-  vec3 e = mix(vec3(1.0), hue, clamp(tone.w * 0.01, 0.0, 1.0));
-  vec3 k = warmth * mix(e / 12.92, pow((e + 0.055) / 1.055, vec3(2.4)), step(0.04045, e));
-  return k / luma(k);
-}
-float rlShade(vec4 place, vec2 xy, vec2 aspect, vec3 n) {
-  float h = place.z * 0.01;
-  float e = 0.01 + h * h;
-  float r = 0.03 * exp2(7.0 * (1.0 - place.w * 0.01));
-  vec3 v = vec3(place.xy * aspect - xy, e);
-  float d2 = dot(v, v);
-  float lambert = max(dot(n, v) * inversesqrt(d2), 0.0);
-  return lambert * (r * r + e * e) / (r * r + d2);
-}
-`, Ge = "\n{\n  vec2 size = 1.0 / uTexel;\n  vec2 aspect = size / max(size.x, size.y);\n  vec3 n = rlNormal(c.g, c.b);\n  vec2 xy = vUv * aspect;\n  vec3 g = vec3(ambient * 0.01);\n  for (int i = 0; i < 4; i++) {\n    if (float(i) < lightCount && lightTone[i].x > 0.0) {\n      g += lightTone[i].x * 0.01 * rlShade(lightPlace[i], xy, aspect, n) * rlColour(lightTone[i]);\n    }\n  }\n  c = vec4(g, 1.0);\n}\n", Ke = `${U}
+}`, We = "\nvec3 rlColour(vec4 tone) {\n  float t = tone.y * 0.01;\n  vec3 warmth = vec3(1.0 + 0.3 * t, 1.0, max(1.0 - 0.45 * t, 0.0));\n  vec3 hue = clamp(abs(mod(tone.z / 60.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);\n  vec3 e = mix(vec3(1.0), hue, clamp(tone.w * 0.01, 0.0, 1.0));\n  vec3 k = warmth * mix(e / 12.92, pow((e + 0.055) / 1.055, vec3(2.4)), step(0.04045, e));\n  return k / luma(k);\n}\nfloat rlShade(vec4 place, vec2 xy, vec2 aspect, vec3 n) {\n  float h = place.z * 0.01;\n  float e = 0.01 + h * h;\n  float r = 0.03 * exp2(7.0 * (1.0 - place.w * 0.01));\n  vec3 v = vec3(place.xy * aspect - xy, e);\n  float d2 = dot(v, v);\n  float lambert = max(dot(n, v) * inversesqrt(d2), 0.0);\n  return lambert * (r * r + e * e) / (r * r + d2);\n}\n", Ge = `${U}
+${Ue}${We}`, Ke = "\n{\n  vec2 size = 1.0 / uTexel;\n  vec2 aspect = size / max(size.x, size.y);\n  vec3 n = rlNormal(c.g, c.b);\n  vec2 xy = vUv * aspect;\n  vec3 g = vec3(ambient * 0.01);\n  for (int i = 0; i < 4; i++) {\n    if (float(i) < lightCount && lightTone[i].x > 0.0) {\n      g += lightTone[i].x * 0.01 * rlShade(lightPlace[i], xy, aspect, n) * rlColour(lightTone[i]);\n    }\n  }\n  c = vec4(g, 1.0);\n}\n", qe = `${U}
 ${Ue}
 float rlGrey(float h) {
   float g = clamp((h + 8.0) / 9.0, 0.0, 1.0);
   return invert > 0.5 ? 1.0 - g : g;
 }
-`, qe = "\n{\n  vec3 n = rlNormal(c.g, c.b);\n  vec3 shown = view < 1.5 ? vec3(0.5 + 0.5 * n.x, 0.5 - 0.5 * n.y, 0.5 + 0.5 * n.z) : vec3(rlGrey(c.a));\n  c = vec4(shown, 1.0);\n}\n", Je = "\nif (on > 0.5) {\n  lin *= lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);\n}\n", Ye = "\nif (view > 0.5) {\n  c = stageResult;\n}\n", W = (e, t, n, r, i = {}) => ({
+`, Je = "\n{\n  vec3 n = rlNormal(c.g, c.b);\n  vec3 shown = view < 1.5 ? vec3(0.5 + 0.5 * n.x, 0.5 - 0.5 * n.y, 0.5 + 0.5 * n.z) : vec3(rlGrey(c.a));\n  c = vec4(shown, 1.0);\n}\n", Ye = "\nif (on > 0.5) {\n  lin *= lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);\n}\n", Xe = `${We}
+vec3 rlFlat(vec2 uv) {
+  vec2 aspect = vec2(uImageAspect, 1.0) / max(uImageAspect, 1.0);
+  vec3 g = vec3(ambient * 0.01);
+  for (int i = 0; i < 4; i++) {
+    if (float(i) < lightCount && lightTone[i].x > 0.0) {
+      g += lightTone[i].x * 0.01 * rlShade(lightPlace[i], uv * aspect, aspect, vec3(0.0, 0.0, 1.0)) * rlColour(lightTone[i]);
+    }
+  }
+  return g;
+}
+vec3 rlOver(vec2 there, vec2 here) { return clamp(rlFlat(there) / max(rlFlat(here), vec3(1e-4)), 0.0, 16.0); }
+`, Ze = "\nif (on > 0.5 && slPlaceUv.x > -100.0) {\n  vec3 rlGain = lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);\n  if (lit > 0.5 && slPlaceUv != srcUv) {\n    vec2 rlEdge = clamp(slPlaceUv, vec2(0.0), vec2(1.0));\n    rlGain *= rlOver(rlEdge + srcUv - slPlaceUv, srcUv) * rlOver(slPlaceUv, rlEdge);\n  }\n  lin *= rlGain;\n}\n", Qe = "\nif (view > 0.5) {\n  c = stageResult;\n}\n", W = (e, t, n, r, i = {}) => ({
 	key: e,
 	glslType: "float",
 	default: t,
@@ -842,7 +836,7 @@ float rlGrey(float h) {
 	glslType: "vec4",
 	length: 4,
 	default: Array(16).fill(0)
-}), Xe = {
+}), $e = {
 	min: 0,
 	max: 9,
 	step: 1
@@ -850,8 +844,8 @@ float rlGrey(float h) {
 	min: 0,
 	max: 1,
 	step: 1
-}, Ze = () => W("detail", i.detail, o.detail, "detail"), J = () => W("depth", i.depth, o.depth, "depth"), Y = () => W("invert", 0, q, "invert", { display: { options: ["Off", "On"] } }), Qe = () => W("ambient", i.ambient, o.ambient, "ambient"), $e = () => G("levels", Xe), X = () => G("shade", q);
-function Z(e) {
+}, et = () => W("detail", i.detail, o.detail, "detail"), J = () => W("depth", i.depth, o.depth, "depth"), Y = () => W("invert", 0, q, "invert", { display: { options: ["Off", "On"] } }), X = () => W("ambient", i.ambient, o.ambient, "ambient"), tt = () => G("levels", $e), Z = () => G("shade", q);
+function nt(e) {
 	return {
 		glsl: He,
 		helpers: Ve(e),
@@ -860,16 +854,16 @@ function Z(e) {
 			key: "levels",
 			max: 9
 		},
-		uniforms: [Ze(), $e()],
+		uniforms: [et(), tt()],
 		keep: !0
 	};
 }
-function et() {
+function rt() {
 	return [
 		G("on", q),
 		G("lit", q),
-		Qe(),
-		Ze(),
+		X(),
+		et(),
 		J(),
 		Y(),
 		W("lightCount", 0, {
@@ -879,21 +873,24 @@ function et() {
 		}),
 		K("lightPlace"),
 		K("lightTone"),
-		$e(),
-		X()
+		tt(),
+		Z()
 	];
 }
-function tt() {
+function it(e) {
 	return {
 		id: g,
 		name: "Relight",
 		phase: "scene-linear",
 		priority: 65,
-		glsl: Je,
-		uniforms: et(),
-		passes: [Z("linear"), {
-			glsl: Ge,
-			helpers: We,
+		...e ? {
+			glsl: Ze,
+			helpers: Xe
+		} : { glsl: Ye },
+		uniforms: rt(),
+		passes: [nt("linear"), {
+			glsl: Ke,
+			helpers: Ge,
 			channels: 4,
 			iterations: {
 				key: "shade",
@@ -902,7 +899,7 @@ function tt() {
 			uniforms: [
 				J(),
 				Y(),
-				Qe(),
+				X(),
 				W("lightCount", 0, {
 					min: 0,
 					max: 4,
@@ -910,16 +907,17 @@ function tt() {
 				}),
 				K("lightPlace"),
 				K("lightTone"),
-				X()
+				Z()
 			]
 		}],
 		computeUniforms: ({ paramBag: e }) => ie(e),
 		presetScope: "global",
+		edgeResult: { as: "factor" },
 		dormantWhen: { on: 0 },
 		mask: { maskable: !0 }
 	};
 }
-function nt() {
+function at() {
 	return {
 		id: _,
 		name: "Relight surface view",
@@ -929,15 +927,15 @@ function nt() {
 			encoding: "perceptual",
 			primaries: "rec709"
 		},
-		glsl: Ye,
+		glsl: Qe,
 		uniforms: [W("view", 0, {
 			min: 0,
 			max: 2,
 			step: 1
 		})],
-		passes: [Z("perceptual"), {
-			glsl: qe,
-			helpers: Ke,
+		passes: [nt("perceptual"), {
+			glsl: Je,
+			helpers: qe,
 			channels: 4,
 			iterations: {
 				key: "shade",
@@ -951,19 +949,19 @@ function nt() {
 				}),
 				J(),
 				Y(),
-				X()
+				Z()
 			]
 		}],
 		presetScope: "per-image",
 		dormantWhen: { view: 0 }
 	};
 }
-function rt() {
-	return [tt(), nt()];
+function ot(e) {
+	return [it(e), at()];
 }
 //#endregion
 //#region src/view.ts
-function it() {
+function st() {
 	let e = "null", t = () => {
 		let t = de(M().getState().view, E(A.stores.useDevelopStore.getState().paramBag)), n = JSON.stringify(t);
 		n !== e && (e = n, A.develop.setViewValues(t));
@@ -976,10 +974,10 @@ function it() {
 }
 //#endregion
 //#region src/index.tsx
-var Q = null, $ = [];
-function at(e) {
+var Q = null, $ = [], ct = (e) => "registerLibraryGrouping" in e;
+function lt(e) {
 	fe(e), pe(), Q = e;
-	for (let t of rt()) e.registerProcessingStage(t);
+	for (let t of ot(ct(e))) e.registerProcessingStage(t);
 	e.registerStylesheet({
 		id: be,
 		css: Se(e.ui.tokens)
@@ -1006,22 +1004,22 @@ function at(e) {
 		if (e.paramBag === t.paramBag) return;
 		let n = ce(e.paramBag);
 		n && e.setDynParams(n);
-	}), it()];
+	}), st()];
 }
-function ot() {
+function ut() {
 	let e = Q;
 	if (e) {
 		Q = null;
 		try {
 			for (let e of $) e();
 			$ = [];
-			for (let t of rt()) e.unregisterProcessingStage(t.id);
+			for (let t of [g, _]) e.unregisterProcessingStage(t);
 		} catch (e) {
 			console.warn("[relight] deactivate failed:", e);
 		}
 	}
 }
 //#endregion
-export { h as EXT_ID, v as PANEL_ID, at as activate, ot as deactivate };
+export { h as EXT_ID, v as PANEL_ID, lt as activate, ut as deactivate };
 
 //# sourceMappingURL=index.js.map

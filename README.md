@@ -35,6 +35,7 @@ Add **Relight** to a mask in the Masking panel to light only part of the photo. 
 - The relief comes from brightness, not from a 3D model of the scene. A dark object on a light background reads as a hollow and a bright pattern as a bump. Detail and Invert help; for photos where that guess is wrong, keep Depth low and use the lights as soft, shaped dodges.
 - Lights shade the surface but don't cast shadows.
 - While the photo has lights of its own, a mask on the photo's surface adds only its own shading, and a mask set like the photo adds nothing. While the photo itself has no light, each lit mask reads the surface for itself, at the cost of a surface per mask, and so does a mask on another surface. Masks need Safelight 3.2.4.
+- When Fill Edges fills the corners a straighten leaves empty, the lights carry straight on across them, on the photo and in masks (Safelight 3.3.1 or newer).
 - At Ambient 100 % with no light, Relight costs nothing: the renderer leaves it out.
 
 ## Languages

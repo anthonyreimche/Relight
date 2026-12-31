@@ -8,7 +8,7 @@
 
 import { RelightOverlay } from "./Overlay";
 import { RelightPanel, resetRelight } from "./Panel";
-import { EXT_ID, OVERLAY_ID, PANEL_ID, allKeys, rederivePatch } from "./params";
+import { EXT_ID, OVERLAY_ID, PANEL_ID, STAGE_ID, VIEW_STAGE_ID, allKeys, rederivePatch } from "./params";
 import { initRuntime } from "./rt";
 import type { SafelightAPI } from "./safelight";
 import { allStages } from "./stage";
@@ -21,13 +21,17 @@ export { EXT_ID, PANEL_ID };
 let host: SafelightAPI | null = null;
 let teardown: (() => void)[] = [];
 
+/** Whether stages can read slPlaceUv, which came in Safelight 3.3.1. Nothing
+ *  names a shader's variables, so this looks for a call that came with it. */
+const tellsPlaces = (api: SafelightAPI): boolean => "registerLibraryGrouping" in api;
+
 export function activate(api: SafelightAPI): void {
   initRuntime(api);
   initStore();
   host = api;
   // While no light shines and Ambient is 100 % the stage is dormant: the live
   // view leaves it out, and every other render runs it as an exact no-op.
-  for (const stage of allStages()) api.registerProcessingStage(stage);
+  for (const stage of allStages(tellsPlaces(api))) api.registerProcessingStage(stage);
   api.registerStylesheet({ id: STYLESHEET_ID, css: relightCss(api.ui.tokens) });
   api.registerPanel({
     id: PANEL_ID,
@@ -60,7 +64,7 @@ export function deactivate(): void {
   try {
     for (const stop of teardown) stop();
     teardown = [];
-    for (const stage of allStages()) api.unregisterProcessingStage(stage.id);
+    for (const id of [STAGE_ID, VIEW_STAGE_ID]) api.unregisterProcessingStage(id);
   } catch (err) {
     console.warn("[relight] deactivate failed:", err);
   }

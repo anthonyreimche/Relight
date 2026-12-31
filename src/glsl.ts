@@ -98,8 +98,7 @@ vec3 rlNormal(float gx, float gy) {
   return normalize(vec3(-d * gx, -d * gy, 1.0));
 }`;
 
-export const SHADE_HELPERS_GLSL = `${PASS_PRECISION}
-${NORMAL_GLSL}
+const LIGHT_GLSL = `
 vec3 rlColour(vec4 tone) {
   float t = tone.y * 0.01;
   vec3 warmth = vec3(1.0 + 0.3 * t, 1.0, max(1.0 - 0.45 * t, 0.0));
@@ -118,6 +117,9 @@ float rlShade(vec4 place, vec2 xy, vec2 aspect, vec3 n) {
   return lambert * (r * r + e * e) / (r * r + d2);
 }
 `;
+
+export const SHADE_HELPERS_GLSL = `${PASS_PRECISION}
+${NORMAL_GLSL}${LIGHT_GLSL}`;
 
 export const SHADE_PASS_GLSL = `
 {
@@ -154,6 +156,41 @@ export const VIEW_PASS_GLSL = `
 export const LIGHT_INLINE_GLSL = `
 if (on > 0.5) {
   lin *= lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);
+}
+`;
+
+/** Helpers for PLACE_INLINE_GLSL: the lights on a flat surface at uv. */
+export const PLACE_HELPERS_GLSL = `${LIGHT_GLSL}
+vec3 rlFlat(vec2 uv) {
+  vec2 aspect = vec2(uImageAspect, 1.0) / max(uImageAspect, 1.0);
+  vec3 g = vec3(ambient * 0.01);
+  for (int i = 0; i < 4; i++) {
+    if (float(i) < lightCount && lightTone[i].x > 0.0) {
+      g += lightTone[i].x * 0.01 * rlShade(lightPlace[i], uv * aspect, aspect, vec3(0.0, 0.0, 1.0)) * rlColour(lightTone[i]);
+    }
+  }
+  return g;
+}
+vec3 rlOver(vec2 there, vec2 here) { return clamp(rlFlat(there) / max(rlFlat(here), vec3(1e-4)), 0.0, 16.0); }
+`;
+
+// Past the photo's edge, where another extension fills the frame, a pixel
+// shows a copy from elsewhere in the photo: the pass lit it where it was copied
+// from (srcUv), and the lights fall on it where it lies (slPlaceUv). Safelight
+// scales the copy's gain to meet the photo's at the edge nearest it
+// (edgeResult); on a flat surface the lights then change by what they do
+// between the two there, and between the edge and the pixel here. Everywhere
+// else the two places are equal. While that extension measures what the
+// photo's tools do to its light, every pixel lies far outside, and the stage
+// stays out of it.
+export const PLACE_INLINE_GLSL = `
+if (on > 0.5 && slPlaceUv.x > -100.0) {
+  vec3 rlGain = lit > 0.5 ? max(stageResult, vec3(0.0)) : vec3(ambient * 0.01);
+  if (lit > 0.5 && slPlaceUv != srcUv) {
+    vec2 rlEdge = clamp(slPlaceUv, vec2(0.0), vec2(1.0));
+    rlGain *= rlOver(rlEdge + srcUv - slPlaceUv, srcUv) * rlOver(slPlaceUv, rlEdge);
+  }
+  lin *= rlGain;
 }
 `;
 

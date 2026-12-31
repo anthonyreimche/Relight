@@ -7,6 +7,8 @@
 
 import {
   LIGHT_INLINE_GLSL,
+  PLACE_HELPERS_GLSL,
+  PLACE_INLINE_GLSL,
   SHADE_HELPERS_GLSL,
   SHADE_PASS_GLSL,
   SURFACE_PASS_GLSL,
@@ -77,7 +79,10 @@ export function lightUniforms(): UniformDeclaration[] {
   ];
 }
 
-export function lightStage(): ProcessingStageContribution {
+/** `places`: whether Safelight tells a stage where a pixel past the photo's
+ *  edge lies (slPlaceUv, 3.3.1). A stage naming it doesn't build on one that
+ *  doesn't. */
+export function lightStage(places: boolean): ProcessingStageContribution {
   return {
     id: STAGE_ID,
     name: "Relight",
@@ -85,7 +90,7 @@ export function lightStage(): ProcessingStageContribution {
     // before Glow (70) so a lit highlight still blooms.
     phase: "scene-linear",
     priority: 65,
-    glsl: LIGHT_INLINE_GLSL,
+    ...(places ? { glsl: PLACE_INLINE_GLSL, helpers: PLACE_HELPERS_GLSL } : { glsl: LIGHT_INLINE_GLSL }),
     uniforms: lightUniforms(),
     passes: [
       surfacePass("linear"),
@@ -107,6 +112,7 @@ export function lightStage(): ProcessingStageContribution {
     ],
     computeUniforms: ({ paramBag }) => computedKeys(paramBag),
     presetScope: "global",
+    edgeResult: { as: "factor" },
     dormantWhen: { on: 0 },
     // A mask's copy is given the photo's surface settings (masksOnSurface).
     // While the photo is lit too, the copy reads the surface the photo's stage
@@ -141,6 +147,6 @@ export function viewStage(): ProcessingStageContribution {
   };
 }
 
-export function allStages(): ProcessingStageContribution[] {
-  return [lightStage(), viewStage()];
+export function allStages(places: boolean): ProcessingStageContribution[] {
+  return [lightStage(places), viewStage()];
 }

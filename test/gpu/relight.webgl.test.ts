@@ -51,9 +51,12 @@ import {
   trackGlObjects,
   withRenderer,
 } from "@/rendering/webgl/webgl.test-support";
+import type { ProcessingStageContribution } from "@/extensions/types";
 import type { WebGLRenderer } from "@/rendering/webgl/renderer";
 import { LIVE_MASK_COPY_PREPASSES } from "@/rendering/webgl/mask-stage-instances";
 
+declare const __CORE_PLACES__: boolean;
+const PLACES = __CORE_PLACES__;
 const CURRENT = { processVersion: 2 } as const;
 const LINEAR = { encoding: "linear", primaries: "rec709" } as const;
 const PERCEPTUAL = { encoding: "perceptual", primaries: "rec709" } as const;
@@ -97,7 +100,7 @@ const halved = (img: Image): Image => ({ ...img, data: img.data.map(f16round) })
 const light = (over: Partial<Light>): Light => ({ u: 0.5, v: 0.5, ...NEW_LIGHT, ...over });
 
 function stages() {
-  return [...builtinStages(), ...allStages()];
+  return [...builtinStages(), ...allStages(PLACES)];
 }
 
 function scenePoint(r: WebGLRenderer): Frame {
@@ -212,10 +215,10 @@ describe("Relight on the real renderer", () => {
       r.setParams(identityParams(CURRENT));
       r.setContributedParams(resetPatch());
       r.captureFloatFrame();
-      expect([...r.dormantStages].sort()).toEqual(allStages().map((s) => s.id).sort());
+      expect([...r.dormantStages].sort()).toEqual(allStages(PLACES).map((s) => s.id).sort());
       r.setContributedParams(deriveAll(KEY));
       r.captureFloatFrame();
-      expect(r.dormantStages).toEqual([allStages()[1].id]);
+      expect(r.dormantStages).toEqual([allStages(PLACES)[1].id]);
       r.setContributedParams({ ...deriveAll(KEY), ...viewValues(1, KEY) });
       r.captureFloatFrame();
       expect(r.dormantStages).toEqual([]);
@@ -356,7 +359,7 @@ describe("Relight's cost in the live view", () => {
       for (const bag of [{}, resetPatch(), deriveAll({ ...DEFAULT_PARAMS, lights: [light({ intensity: 0 })] })]) {
         r.setContributedParams(bag);
         expect(draws(r, () => r.captureFloatFrame())).toBe(0);
-        expect([...r.dormantStages].sort()).toEqual(allStages().map((s) => s.id).sort());
+        expect([...r.dormantStages].sort()).toEqual(allStages(PLACES).map((s) => s.id).sort());
       }
     });
     withRenderer({ stages: stages(), pipeline: LINEAR_PROBE_PIPELINE }, (r) => {
@@ -492,7 +495,7 @@ describe("Relight inside a mask", () => {
   // copy draws that surface itself.
   it("lights a mask as a copy drawing its own surface does, and leaves the rest of the photo alone", () => {
     const shared = drawnFrame(deriveAll(KEY), [mask("subject", right, subject)]);
-    const ownBag = { ...deriveAll(subject), [`${lightStage().id}.levels`]: LEVELS + 0.25 };
+    const ownBag = { ...deriveAll(subject), [`${lightStage(PLACES).id}.levels`]: LEVELS + 0.25 };
     const own = drawnFrame(deriveAll(KEY), [{ ...mask("subject", right, subject), bag: ownBag }]);
     expect([shared.draws, own.draws]).toEqual([LEVELS + 1 + 1, LEVELS + 1 + LEVELS + 1]);
     expectBitExact(shared.frame, own.frame);
@@ -540,3 +543,75 @@ describe("Relight inside a mask", () => {
   });
 });
 
+const FW = 192;
+const FH = 128;
+
+/** The frame reads the photo SHIFT px to its left: its first columns lie past the edge. */
+const SHIFT = 48;
+const shiftStage: ProcessingStageContribution = {
+  id: "test.shift",
+  name: "Shift",
+  phase: "geometry",
+  uniforms: [],
+  glsl: `srcUv.x -= ${(SHIFT / FW).toFixed(8)};`,
+};
+/** Fills them with a copy from COPY px further right, or, for `nowhere`, says
+ *  every pixel lies far outside, as a measuring frame does. */
+const COPY = 96;
+const fillStage = (nowhere = false): ProcessingStageContribution => ({
+  id: "test.fill",
+  name: "Fill",
+  phase: "geometry",
+  fillsFrame: true,
+  uniforms: [],
+  glsl: nowhere
+    ? "slFilled = true; srcUv = vUv; slPlaceUv = vec2(-1000.0);"
+    : `slFilled = true; if (srcUv.x < 0.0) srcUv.x += ${(COPY / FW).toFixed(8)};`,
+});
+
+describe.skipIf(!PLACES)("past the photo's edge, where another extension fills the frame", () => {
+  const FLAT = floatImage(FW, FH, () => [0.2, 0.2, 0.2]);
+  const everywhere = (p: Params): Mask => ({
+    id: "all",
+    name: "all",
+    visible: true,
+    invert: false,
+    opacity: 100,
+    adj: defaultMaskAdjustments(),
+    panels: [],
+    components: [{ id: "c", kind: "linear", mode: "add", invert: false, linear: { x0: -2, y0: 0, x1: -1.99, y1: 0 } }],
+    bag: deriveAll(p),
+  });
+  const drawn = (geometry: ProcessingStageContribution[], bag: Record<string, unknown>, masks: Mask[] = [], places = true, over = {}, image = FLAT): Frame =>
+    withRenderer({ stages: [...builtinStages(), ...geometry, ...allStages(places)], pipeline: LINEAR_PROBE_PIPELINE }, (r) => {
+      r.setImage(image);
+      r.setContributedParams(bag);
+      r.setParams(identityParams({ ...CURRENT, masks, ...over }));
+      return scenePoint(r);
+    });
+  const filled = [shiftStage, fillStage()];
+  const lit = (u: number): Params => ({ ...KEY, lights: [{ ...KEY.lights[0], u }, light({ u: u + 0.6, v: 0.8, hue: 210, saturation: 60 })] });
+  const worst = (a: Frame, b: Frame) => a.data.reduce((w, v, i) => Math.max(w, Math.abs(v - b.data[i])), 0);
+
+  it("lights a flat photo straight on across the edge, for the photo and in a mask", () => {
+    // The whole photo lit by the same lights as far further right.
+    const want = drawn([], deriveAll(lit(0.05 + SHIFT / FW)));
+    expect(worst(want, drawn([], {}))).toBeGreaterThan(0.05);
+    // Safelight meets the edge by the mean gain round it, which a steep light
+    // bends by up to 3 %; without places a mask's light breaks off there.
+    expect(worst(drawn(filled, deriveAll(lit(0.05))), want)).toBeLessThan(8e-3);
+    expect(worst(drawn(filled, {}, [everywhere(lit(0.05))]), want)).toBeLessThan(8e-3);
+    expect(worst(drawn(filled, {}, [everywhere(lit(0.05))], false), want)).toBeGreaterThan(0.05);
+  });
+
+  it("leaves the photo alone while the filling extension measures its light", () => {
+    expect(worst(drawn([fillStage(true)], deriveAll(lit(0.05))), drawn([fillStage(true)], {}))).toBeLessThan(1e-6);
+  });
+
+  it("draws every other frame as the stage without places does, bit for bit", () => {
+    const image = upload(scene(FW, FH));
+    const masks = [everywhere({ ...lit(0.6), ambient: 80 })];
+    const of = (places: boolean) => drawn([], deriveAll(lit(0.05)), masks, places, { straighten: 8 }, image);
+    expectBitExact(of(true), of(false));
+  });
+});
