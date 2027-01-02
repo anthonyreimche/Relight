@@ -4,6 +4,8 @@ A Safelight extension for dodging and burning with light that follows the subjec
 
 Everything happens on your graphics card, from the photo's own pixels. Nothing is uploaded and nothing is downloaded.
 
+![A light is added to a photo of a heap of white boxes, made warm, and dragged across them, and the boxes near it light up.](media/clip-lamp.webp)
+
 ## How to use it
 
 1. Open **Relight** in Develop.
